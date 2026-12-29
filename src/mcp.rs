@@ -1,0 +1,271 @@
+use reqwest::{Client, Url};
+use serde_json::{json, Value};
+
+const DEFAULT_EXA: &str = "https://mcp.exa.ai/mcp?tools=web_search_advanced_exa";
+const DEFAULT_CONTEXT_DEV: &str = "https://mcp.context.dev/mcp";
+const VERSION: &str = "2025-06-18";
+
+struct Connection<'a> {
+    http: &'a Client,
+    url: &'a str,
+    bearer: Option<&'a str>,
+    session: Option<String>,
+    version: String,
+}
+
+fn decode(body: &[u8], id: u64) -> Option<Value> {
+    let response = |v: Value| {
+        if v["id"] == id && v["error"].is_null() && v["result"]["isError"] != true {
+            v.get("result").cloned()
+        } else {
+            None
+        }
+    };
+    if let Ok(v) = serde_json::from_slice(body) {
+        return response(v);
+    }
+    let s = std::str::from_utf8(body).ok()?;
+    s.replace("\r\n", "\n").split("\n\n").find_map(|event| {
+        let data = event
+            .lines()
+            .filter_map(|l| l.strip_prefix("data:"))
+            .map(str::trim_start)
+            .collect::<Vec<_>>()
+            .join("\n");
+        response(serde_json::from_str(&data).ok()?)
+    })
+}
+
+impl<'a> Connection<'a> {
+    async fn send(&mut self, id: u64, method: &str, params: Value) -> Option<Value> {
+        let mut body = json!({"jsonrpc": "2.0", "method": method, "params": params});
+        if id != 0 {
+            body["id"] = json!(id);
+        }
+        let mut req = self
+            .http
+            .post(self.url)
+            .header("accept", "application/json, text/event-stream")
+            .json(&body);
+        if let Some(tok) = self.bearer {
+            req = req.bearer_auth(tok);
+        }
+        if id != 1 {
+            req = req.header("mcp-protocol-version", &self.version);
+        }
+        if let Some(s) = &self.session {
+            req = req.header("mcp-session-id", s);
+        }
+        let mut resp = req.send().await.ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        if id == 0 {
+            return Some(Value::Null);
+        }
+        if id == 1 {
+            self.session = resp
+                .headers()
+                .get("mcp-session-id")
+                .and_then(|h| h.to_str().ok())
+                .map(str::to_owned);
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = resp.chunk().await.ok()? {
+            if bytes.len() + chunk.len() > 1_500_000 {
+                return None;
+            }
+            bytes.extend_from_slice(&chunk);
+            if bytes.ends_with(b"\n\n") || bytes.ends_with(b"\r\n\r\n") {
+                if let Some(data) = decode(&bytes, id) {
+                    return Some(data);
+                }
+            }
+        }
+        decode(&bytes, id)
+    }
+
+    async fn open(http: &'a Client, url: &'a str, bearer: Option<&'a str>) -> Option<Self> {
+        let mut c = Self {
+            http,
+            url,
+            bearer,
+            session: None,
+            version: VERSION.into(),
+        };
+        let init = c
+            .send(
+                1,
+                "initialize",
+                json!({
+                    "protocolVersion": VERSION,
+                    "capabilities": {},
+                    "clientInfo": {"name": "alumnx-fde", "version": env!("CARGO_PKG_VERSION")}
+                }),
+            )
+            .await?;
+        let version = init["protocolVersion"].as_str()?;
+        if !matches!(version, "2025-03-26" | "2025-06-18" | "2025-11-25") {
+            return None;
+        }
+        c.version = version.into();
+        c.send(0, "notifications/initialized", json!({})).await?;
+        Some(c)
+    }
+}
+
+/// Strictly pins the Jobs MCP portal to https://api.alumnx.com/mcp/<id>.
+pub fn valid_portal(url: &str) -> bool {
+    let Ok(u) = Url::parse(url) else { return false };
+    u.scheme() == "https"
+        && u.host_str() == Some("api.alumnx.com")
+        && u.port().is_none()
+        && u.username().is_empty()
+        && u.password().is_none()
+        && u.path()
+            .strip_prefix("/mcp/")
+            .is_some_and(|s| !s.is_empty() && !s.contains('/'))
+        && u.fragment().is_none()
+}
+
+/// Sanitizes a public role or skill term before sending to public web MCP tools.
+/// Rejects emails, phone numbers, URLs, and long text so private PII never leaks.
+pub fn sanitize_public_topic(raw: &str) -> Option<String> {
+    let cleaned = raw
+        .split_whitespace()
+        .filter(|w| {
+            let low = w.to_lowercase();
+            !low.contains('@')
+                && !low.starts_with("http://")
+                && !low.starts_with("https://")
+                && !low.contains("://")
+                && w.chars().filter(|c| c.is_ascii_digit()).count() < 6
+        })
+        .map(|w| {
+            w.chars()
+                .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '+' | '#' | '.' | '/'))
+                .collect::<String>()
+        })
+        .filter(|w| !w.is_empty())
+        .take(8)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let trimmed = cleaned.trim();
+    if trimmed.len() < 2 || trimmed.len() > 64 {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+/// Dedicated MCP Route #1: Read-only Alumnx Jobs Portal (post_job is unreachable by allowlist).
+pub async fn job_search(http: &Client, url: &str, query: &str, resume: bool) -> Option<Value> {
+    if !valid_portal(url) {
+        return None;
+    }
+    let (name, fields): (&str, &[&str]) = if resume {
+        (
+            "search_jobs_by_resume",
+            &["resume_text", "resumeText", "resume", "text", "resume_content"],
+        )
+    } else {
+        (
+            "search_jobs_by_keyword",
+            &["keyword", "query", "keywords", "search_term"],
+        )
+    };
+    let mut conn = Connection::open(http, url, None).await?;
+    let list = conn.send(2, "tools/list", json!({})).await?;
+    let schema = &list["tools"]
+        .as_array()?
+        .iter()
+        .find(|t| t["name"] == name)?["inputSchema"]["properties"];
+    let field = fields.iter().find(|k| schema[**k]["type"] == "string")?;
+    conn.send(3, "tools/call", json!({"name": name, "arguments": {(*field): query}}))
+        .await
+}
+
+/// Dedicated MCP Route #2: Exa Public MCP — domain-pinned strictly to alumnx.com public articles.
+pub async fn exa_articles(http: &Client, exa_url: Option<&str>) -> Option<Value> {
+    let url = exa_url.unwrap_or(DEFAULT_EXA);
+    let mut conn = Connection::open(http, url, None).await?;
+    conn.send(
+        2,
+        "tools/call",
+        json!({
+            "name": "web_search_advanced_exa",
+            "arguments": {
+                "query": "Alumnx AI Labs blog applied AI engineering FDE workshops",
+                "includeDomains": ["alumnx.com"],
+                "numResults": 5,
+                "type": "auto"
+            }
+        }),
+    )
+    .await
+}
+
+/// Dedicated MCP Route #3: Context.dev Public MCP — sanitized public role/market research ONLY.
+pub async fn context_market_search(
+    http: &Client,
+    context_url: Option<&str>,
+    api_key: Option<&str>,
+    topic: &str,
+) -> Option<Value> {
+    let safe_topic = sanitize_public_topic(topic)?;
+    let url = context_url.unwrap_or(DEFAULT_CONTEXT_DEV);
+    let mut conn = Connection::open(http, url, api_key).await?;
+    let list = conn.send(2, "tools/list", json!({})).await?;
+    let tools = list["tools"].as_array()?;
+    let tool = tools
+        .iter()
+        .find(|t| matches!(t["name"].as_str(), Some("search" | "web-search")))?;
+    let tool_name = tool["name"].as_str()?;
+    let props = &tool["inputSchema"]["properties"];
+    let query_field = ["query", "q", "search_query"]
+        .into_iter()
+        .find(|k| props[*k].is_object())
+        .unwrap_or("query");
+    let mut args = json!({
+        query_field: format!("{safe_topic} AI engineering skills hiring expectations 2026 2027")
+    });
+    if props["limit"].is_object() {
+        args["limit"] = json!(4);
+    } else if props["max_results"].is_object() {
+        args["max_results"] = json!(4);
+    }
+    conn.send(3, "tools/call", json!({"name": tool_name, "arguments": args}))
+        .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_private_portal_host() {
+        assert!(valid_portal("https://api.alumnx.com/mcp/example"));
+        for u in [
+            "http://api.alumnx.com/mcp/example",
+            "https://api.alumnx.com.other.test/mcp/test",
+            "https://any@api.alumnx.com/mcp/name",
+            "https://api.alumnx.com/mcp/",
+        ] {
+            assert!(!valid_portal(u));
+        }
+    }
+
+    #[test]
+    fn reads_only_matching_response() {
+        let stream =
+            b"data: {\"method\":\"notify\"}\r\n\r\ndata: {\"id\":2,\"result\":{\"tools\":[]}}\r\n\r\n";
+        assert_eq!(decode(stream, 2), Some(json!({"tools": []})));
+        assert!(decode(stream, 1).is_none());
+        assert!(decode(br#"{"id":2,"result":{"isError":true}}"#, 2).is_none());
+    }
+
+    #[test]
+    fn strips_pii_from_public_context_topics() {
+        let out = sanitize_public_topic("AI Engineer alice@example.com +919876543210 https://evil.test");
+        assert_eq!(out.as_deref(), Some("AI Engineer"));
+    }
+}

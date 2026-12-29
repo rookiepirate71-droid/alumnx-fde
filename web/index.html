@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alumnx AI Labs — FDE Conversational Agent</title>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar: Threads & Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-row">
+          <div class="avatar">AX</div>
+          <div>
+            <div class="brand-name">Alumnx AI Labs</div>
+            <div class="brand-sub" id="status-line">Encrypted · Neon Postgres 18</div>
+          </div>
+        </div>
+        <button class="btn-new" id="btn-new-chat" title="Start new conversation">+ New</button>
+      </div>
+
+      <div class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-view="chat">Chat</button>
+        <button class="nav-tab" data-view="analytics">Analytics</button>
+        <button class="nav-tab" id="btn-open-auth">Follow-Up</button>
+        <a class="nav-tab nav-link" href="/architecture" target="_blank" rel="noopener">Arch</a>
+      </div>
+
+      <div class="search-wrap">
+        <input type="search" id="thread-search" placeholder="Search conversations..." autocomplete="off" />
+      </div>
+
+      <div class="thread-list" id="thread-list">
+        <div class="empty-threads">No conversations yet. Ask about programs, fees, careers, or upload a résumé.</div>
+      </div>
+
+      <div class="sidebar-foot">
+        <span class="badge-crypto" id="crypto-pill">AES-256-GCM + RLS</span>
+        <span class="badge-mcp" id="mcp-pill">MCP Checking...</span>
+      </div>
+    </aside>
+
+    <!-- Main Right Pane -->
+    <main class="main-pane">
+      <!-- CHAT VIEW -->
+      <section class="view active" id="view-chat">
+        <header class="chat-header">
+          <div class="chat-header-left">
+            <div class="avatar small">AI</div>
+            <div>
+              <h1 id="chat-title">Alumnx FDE Assistant</h1>
+              <p id="chat-subtitle">Grounded in official Alumnx Knowledge Base · Zero-PII PDF/DOCX résumé matching</p>
+            </div>
+          </div>
+          <div class="chat-header-right">
+            <div class="thread-cost-pill" id="thread-cost-pill">Thread: 0 tok · $0.000000</div>
+            <button class="btn-ghost danger hidden" id="btn-delete-thread" title="Delete this conversation">Delete</button>
+          </div>
+        </header>
+
+        <div class="chat-scroll" id="chat-scroll">
+          <div class="welcome-card" id="welcome-card">
+            <div class="welcome-kicker">ALUMNX AI LABS · FDE AGENT</div>
+            <h2>Ask about Alumnx programs, upload your résumé, or explore live analytics</h2>
+            <p>Answers come strictly from the verified Alumnx Knowledge Base with source heading citations. Uploaded PDF or DOCX résumés are parsed strictly in memory — zero names, emails, or document bytes are ever stored.</p>
+            <div class="prompt-grid">
+              <button class="prompt-chip" data-q="What are the AI FDE Accelerator plans, dates, and fees?">Accelerator plans &amp; fees</button>
+              <button class="prompt-chip" data-q="What is the 6-week curriculum and Saturday capstone project?">6-week curriculum &amp; capstone</button>
+              <button class="prompt-chip" data-q="Compare Forward Deployed Engineer vs AI Engineer vs ML Engineer">FDE vs AI vs ML Engineer</button>
+              <button class="prompt-chip" data-q="What are the FDE Talent Hunt dates, prizes, and submission deliverables?">Talent Hunt dates &amp; prizes</button>
+              <button class="prompt-chip" data-q="Find recent Alumnx articles">Exa MCP · Recent Alumnx articles</button>
+              <button class="prompt-chip" data-q="/market Forward Deployed Engineer">Context.dev MCP · FDE market context</button>
+            </div>
+          </div>
+          <div class="messages" id="messages"></div>
+        </div>
+
+        <form class="composer" id="composer">
+          <input type="file" id="resume-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
+          <button type="button" class="btn-attach" id="btn-attach" title="Upload PDF or DOCX résumé (max 4 MB, zero PII stored)">📎 Résumé</button>
+          <textarea id="msg-input" rows="1" maxlength="1400" placeholder="Ask about Alumnx programs, search jobs, or attach a PDF/DOCX résumé..."></textarea>
+          <button type="submit" class="btn-send" id="btn-send">Send</button>
+        </form>
+      </section>
+
+      <!-- ANALYTICS VIEW (Scope 3) -->
+      <section class="view" id="view-analytics">
+        <header class="analytics-header">
+          <div>
+            <h1>Live Analytics, Token Cost &amp; Sentiment Dashboard</h1>
+            <p>Session-scoped Neon Postgres telemetry · Explicit Human Feedback strictly separated from AI-Evaluated Sentiment</p>
+          </div>
+          <button class="btn-ghost" id="btn-refresh-analytics">Refresh</button>
+        </header>
+
+        <div class="analytics-scroll">
+          <div class="kpi-grid" id="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Conversations</div><div class="kpi-val" id="kpi-threads">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Queries</div><div class="kpi-val" id="kpi-turns">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Input / Output Tokens</div><div class="kpi-val" id="kpi-tokens">0 / 0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Estimated Cost (USD)</div><div class="kpi-val" id="kpi-cost">$0.000000</div></div>
+            <div class="kpi-card"><div class="kpi-label">Avg Latency</div><div class="kpi-val" id="kpi-latency">0 ms</div></div>
+          </div>
+
+          <div class="panel-grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Human Provided Feedback</h2>
+                <span class="source-tag human">Explicit User Rating</span>
+              </div>
+              <p class="panel-note">Direct ratings clicked by users on agent responses (turns.feedback).</p>
+              <div class="bars" id="human-bars"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>AI Evaluated Sentiment</h2>
+                <span class="source-tag ai">OpenJev Qwen 3.5 4B</span>
+              </div>
+              <p class="panel-note">Independent sentiment inferred by the agent from conversation context (turns.sentiment).</p>
+              <div class="bars" id="ai-bars"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Question Categories</h2>
+              <span class="source-tag neutral">Topic Distribution</span>
+            </div>
+            <div class="bars" id="category-bars"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Conversation-Level Token &amp; Cost Breakdown</h2>
+              <span class="source-tag neutral">Per-Thread Rollup</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Conversation</th>
+                    <th>Turns</th>
+                    <th>Categories</th>
+                    <th>Input Tok</th>
+                    <th>Output Tok</th>
+                    <th>Est. USD</th>
+                    <th>Human Rated</th>
+                    <th>AI Sentiment</th>
+                  </tr>
+                </thead>
+                <tbody id="conv-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Query-Level Stage Audit (Answer Selection + Sentiment)</h2>
+              <span class="source-tag neutral">Per-Query Metering</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Category</th>
+                    <th>Stage Breakdown</th>
+                    <th>Total Tokens</th>
+                    <th>Est. USD</th>
+                    <th>Latency</th>
+                    <th>Human Feedback</th>
+                    <th>AI Evaluated</th>
+                  </tr>
+                </thead>
+                <tbody id="query-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Optional Neon Auth Email Follow-Up Modal -->
+  <div class="modal-backdrop hidden" id="auth-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="welcome-kicker">NEON AUTH · MANAGED BETTER AUTH</div>
+          <h2>Email Follow-Ups &amp; Cross-Device Sync</h2>
+        </div>
+        <button class="btn-ghost" id="btn-close-auth">Close</button>
+      </div>
+      <p class="modal-desc">Optional sign-in via Neon Auth 15-minute Magic Link (sent from auth@mail.myneon.app). Your email and follow-up topic are encrypted with AES-256-GCM before storage in Neon Postgres.</p>
+      <form id="auth-form" class="auth-form">
+        <label>
+          <span>Email address</span>
+          <input type="email" id="auth-email" required placeholder="you@example.com" />
+        </label>
+        <label>
+          <span>What should we follow up on?</span>
+          <input type="text" id="auth-topic" maxlength="200" placeholder="e.g., AI FDE Accelerator cohort dates & matched jobs" />
+        </label>
+        <button type="submit" class="btn-send full" id="btn-send-magic">Send Magic Link &amp; Save Encrypted Follow-Up</button>
+      </form>
+      <div class="auth-result hidden" id="auth-result"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

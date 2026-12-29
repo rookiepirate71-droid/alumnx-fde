@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Alumnx AI Labs — FDE Conversational Agent Architecture (Print Sheet)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1920px;
+    height: 1290px;
+    background: #ffffff;
+    color: #09090b;
+    font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  .page {
+    width: 1920px;
+    height: 1290px;
+    padding: 24px 36px 20px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #ffffff;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2.5px solid #09090b;
+    padding-bottom: 10px;
+  }
+  .title-block h1 {
+    font-size: 26.5px;
+    font-weight: 850;
+    letter-spacing: -0.025em;
+    color: #09090b;
+    line-height: 1.15;
+  }
+  .title-block p {
+    font-size: 13px;
+    color: #3f3f46;
+    margin-top: 4px;
+    font-weight: 500;
+  }
+  .header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .meta-tags { display: flex; gap: 7px; align-items: center; }
+  .pill {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    font-size: 10.8px;
+    font-weight: 700;
+    color: #111111;
+    border: 1.5px solid #111111;
+    padding: 3.5px 9px;
+    border-radius: 4px;
+    background: #ffffff;
+  }
+  .pill.solid { background: #111111; color: #ffffff; }
+  .legend-inline {
+    display: flex; gap: 15px; align-items: center;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 10.3px; color: #3f3f46;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .line-solid { width: 22px; height: 2px; background: #111111; display: inline-block; }
+  .line-dashed { width: 22px; border-top: 2px dashed #52525b; display: inline-block; }
+  .dot-step {
+    width: 15px; height: 15px; border-radius: 50%;
+    background: #111111; color: #ffffff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 800;
+  }
+  .diagram-frame {
+    border: 1.5px solid #18181b;
+    border-radius: 6px;
+    background: #ffffff;
+    overflow: hidden;
+    line-height: 0;
+  }
+  .diagram-frame svg { width: 100%; height: auto; display: block; }
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 1.02fr 1.08fr 1.35fr;
+    gap: 15px;
+  }
+  .ref-box {
+    border: 1.5px solid #18181b;
+    border-radius: 6px;
+    padding: 10px 13px;
+    background: #ffffff;
+  }
+  .ref-box h3 {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 10.8px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.07em; color: #09090b;
+    border-bottom: 1.2px solid #d4d4d8; padding-bottom: 5px; margin-bottom: 6px;
+  }
+  .ref-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .ref-list li { font-size: 11.1px; line-height: 1.34; color: #27272a; }
+  .ref-list strong { color: #09090b; font-weight: 700; }
+  .ref-list code {
+    font-family: "JetBrains Mono", Consolas, monospace; font-size: 10.1px;
+    background: #f4f4f5; border: 1px solid #e4e4e7; padding: 0 3.5px; border-radius: 3px; color: #09090b;
+  }
+  .cite { font-family: "JetBrains Mono", Consolas, monospace; font-weight: 800; color: #09090b; margin-right: 4px; }
+  .bottom-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-top: 6px; border-top: 1.2px solid #d4d4d8;
+    font-family: "JetBrains Mono", Consolas, monospace; font-size: 10.3px; color: #52525b;
+  }
+  .bottom-left { display: flex; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div class="title-block">
+      <h1>Alumnx AI Labs — FDE Conversational Agent Architecture</h1>
+      <p>Grounded KB Chat · Zero-PII Resume Matching via Read-Only MCP · Neon Auth Follow-Ups &amp; AES-256-GCM Storage · Split Exa &amp; Context.dev Public MCPs · Dual-Source Analytics</p>
+    </div>
+    <div class="header-right">
+      <div class="meta-tags">
+        <span class="pill solid">RUST + AXUM 0.8</span>
+        <span class="pill">NEON POSTGRES + AUTH + AI GW</span>
+        <span class="pill">AES-256-GCM + TLS 1.3</span>
+        <span class="pill">GEMINI CREDITS READY</span>
+      </div>
+      <div class="legend-inline">
+        <span class="legend-item"><span class="line-solid"></span> Primary Encrypted Flow</span>
+        <span class="legend-item"><span class="line-dashed"></span> Public Web MCP Only (Zero PII)</span>
+        <span class="legend-item"><span class="dot-step">1</span> Flowchart Step</span>
+        <span class="legend-item"><strong>[1]–[7]</strong> Primary Citations</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="diagram-frame">
+    <svg id="arch-svg" viewBox="0 0 1920 820" width="1920" height="820" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="dotgrid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.8" fill="#e4e4e7"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.3 L 10 5 L 0 8.7 z" fill="#111111"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.3 L 10 5 L 0 8.7 z" fill="#52525b"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="112%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.8" flood-color="#000000" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect width="1920" height="820" fill="#ffffff"/>
+  <rect width="1920" height="820" fill="url(#dotgrid)"/>
+
+  <!-- ==================== 5 NON-OVERLAPPING ZONES ==================== -->
+  
+    <g class="arch-zone">
+      <rect x="14" y="24" width="288" height="780" rx="8" fill="#fafafa" stroke="#71717a" stroke-width="1.25" stroke-dasharray="6 4"/>
+      <rect x="28" y="13" width="170" height="21" rx="3" fill="#ffffff" stroke="#27272a" stroke-width="1.1"/>
+      <text x="113" y="27" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="0.35" fill="#111111">01 · CLIENT &amp; IDENTITY</text>
+    </g>
+  
+  
+    <g class="arch-zone">
+      <rect x="344" y="198" width="1192" height="210" rx="8" fill="#ffffff" stroke="#111111" stroke-width="1.6" stroke-dasharray="6 4"/>
+      <rect x="358" y="187" width="356" height="21" rx="3" fill="#111111" stroke="#111111" stroke-width="1.1"/>
+      <text x="536" y="201" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="0.35" fill="#ffffff">02 · RUST + AXUM ENCLAVE (AES-256-GCM &amp; ZERO-PII)</text>
+    </g>
+  
+  
+    <g class="arch-zone">
+      <rect x="664" y="24" width="1242" height="146" rx="8" fill="#fafafa" stroke="#71717a" stroke-width="1.25" stroke-dasharray="6 4"/>
+      <rect x="678" y="13" width="416" height="21" rx="3" fill="#ffffff" stroke="#27272a" stroke-width="1.1"/>
+      <text x="886" y="27" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="0.35" fill="#111111">03 · AI INFERENCE GATEWAY &amp; CURATED KNOWLEDGE BASE [1][2][4]</text>
+    </g>
+  
+  
+    <g class="arch-zone">
+      <rect x="1578" y="198" width="328" height="606" rx="8" fill="#fafafa" stroke="#71717a" stroke-width="1.25" stroke-dasharray="6 4"/>
+      <rect x="1592" y="187" width="244" height="21" rx="3" fill="#ffffff" stroke="#27272a" stroke-width="1.1"/>
+      <text x="1714" y="201" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="0.35" fill="#111111">04 · ISOLATED MCP SERVERS [3][5][6]</text>
+    </g>
+  
+  
+    <g class="arch-zone">
+      <rect x="344" y="584" width="1192" height="220" rx="8" fill="#fafafa" stroke="#71717a" stroke-width="1.25" stroke-dasharray="6 4"/>
+      <rect x="988" y="573" width="436" height="21" rx="3" fill="#ffffff" stroke="#27272a" stroke-width="1.1"/>
+      <text x="1206" y="587" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="0.35" fill="#111111">05 · NEON LAKEBASE POSTGRES 18 — ENCRYPTED VAULT &amp; METERING [4]</text>
+    </g>
+  
+
+  <!-- ==================== 15 PLANAR ORTHOGONAL CONNECTIONS (ZERO CROSSINGS) ==================== -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- (1) User -> WhatsApp UI -->
+    <path class="arch-edge" data-scopes="all chat resume auth analytics" d="M 157 146 L 157 210" stroke="#111111" stroke-width="1.9" marker-end="url(#arrow)"/>
+
+    <!-- (2) WhatsApp UI -> Session, CSRF & Crypto Guard -->
+    <path class="arch-edge" data-scopes="all chat resume auth analytics" d="M 282 300 L 362 300" stroke="#111111" stroke-width="2.1" marker-end="url(#arrow)"/>
+
+    <!-- (3) Guard -> Rust Agent Orchestrator -->
+    <path class="arch-edge" data-scopes="all chat resume auth analytics" d="M 598 300 L 662 300" stroke="#111111" stroke-width="2.1" marker-end="url(#arrow)"/>
+
+    <!-- (4) Orchestrator <-> Neon AI Gateway -->
+    <path class="arch-edge" data-scopes="all chat analytics" d="M 800 214 L 800 158" stroke="#111111" stroke-width="2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+
+    <!-- (5) Neon AI Gateway -> Alumnx Curated KB -->
+    <path class="arch-edge" data-scopes="all chat" d="M 1296 99 L 1366 99" stroke="#111111" stroke-width="1.9" marker-end="url(#arrow)"/>
+
+    <!-- (6) Orchestrator -> In-Memory Resume Parser -->
+    <path class="arch-edge" data-scopes="all resume" d="M 916 300 L 980 300" stroke="#111111" stroke-width="1.9" marker-end="url(#arrow)"/>
+
+    <!-- (7) In-Memory Resume Parser -> Rust Fit Ranker -->
+    <path class="arch-edge" data-scopes="all resume" d="M 1216 300 L 1280 300" stroke="#111111" stroke-width="1.9" marker-end="url(#arrow)"/>
+
+    <!-- (8) Rust Fit Ranker <-> Alumnx Jobs MCP -->
+    <path class="arch-edge" data-scopes="all resume" d="M 1512 300 L 1596 300" stroke="#111111" stroke-width="2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+
+    <!-- (9a) Orchestrator -> Exa Public MCP (Dedicated Route #1, outer-right x=882 -> higher corridor y=476) -->
+    <path class="arch-edge" data-scopes="all public" d="M 882 386 L 882 476 L 1596 476" stroke="#52525b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow-muted)"/>
+
+    <!-- (9b) Orchestrator -> Context.dev MCP (Dedicated Route #2, inner x=832 -> lower corridor y=534 -> channel x=1556 -> y=698) -->
+    <path class="arch-edge" data-scopes="all public resume" d="M 832 386 L 832 534 L 1556 534 L 1556 698 L 1596 698" stroke="#52525b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow-muted)"/>
+
+    <!-- (10) Orchestrator -> Neon Lakebase Postgres 18 (Encrypted Write) -->
+    <path class="arch-edge" data-scopes="all chat auth analytics" d="M 730 386 L 730 608" stroke="#111111" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- (11) WhatsApp UI <-> Neon Auth (Email OTP / Magic Link / Follow-up Opt-In) -->
+    <path class="arch-edge" data-scopes="all auth" d="M 157 386 L 157 426" stroke="#111111" stroke-width="1.8" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+
+    <!-- (12) Neon Auth -> Neon Lakebase Postgres 18 (neon_auth.users_sync + RLS + Follow-up Queue) -->
+    <path class="arch-edge" data-scopes="all auth" d="M 282 496 L 444 496 L 444 608" stroke="#111111" stroke-width="1.9" marker-end="url(#arrow)"/>
+
+    <!-- (13) Neon Lakebase Postgres -> Token, Cost & Sentiment Ledger -->
+    <path class="arch-edge" data-scopes="all chat analytics" d="M 916 698 L 986 698" stroke="#111111" stroke-width="1.9" marker-end="url(#arrow)"/>
+
+    <!-- (14) Neon Lakebase Postgres -> Live Analytics Dashboard -->
+    <path class="arch-edge" data-scopes="all analytics" d="M 364 698 L 284 698" stroke="#111111" stroke-width="2" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- ==================== 15 COMPONENT CARDS ==================== -->
+  <!-- Zone 01: Client & Identity -->
+  
+    <g class="arch-node" data-node="node-user" data-scopes="all chat resume auth analytics public" filter="url(#shadow)">
+      <rect class="node-bg" x="32" y="44" width="250" height="102" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="45" y="55" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="50" y="60" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+  
+      <text x="81" y="67" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">User / Candidate</text>
+      <text x="81" y="82" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Web Browser · Instant Access</text>
+      <line x1="44" y1="91" x2="270" y2="91" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="46" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Chat, PDF/DOCX, opt-in email</text>
+      
+      <line x1="32" y1="121" x2="282" y2="121" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 32 121 H 282 V 140 Q 282 146 276 146 H 38 Q 32 146 32 140 Z" fill="#f4f4f5"/>
+      <text x="45" y="137.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">TLS 1.3 · Zero Login Wall</text>
+    
+      <rect class="node-ring" x="32" y="44" width="250" height="102" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-ui" data-scopes="all chat resume auth analytics" filter="url(#shadow)">
+      <rect class="node-bg" x="32" y="214" width="250" height="170" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="45" y="225" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="50" y="230" width="18" height="18" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+  
+      <text x="81" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">WhatsApp-Style Web UI</text>
+      <text x="81" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Multi-Turn Chat &amp; Resume Drop</text>
+      <line x1="44" y1="261" x2="270" y2="261" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="46" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Persistent thread sidebar</text><text x="46" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• KB #heading= &amp; job links</text><text x="46" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Rating: Happy/Neutral/Unhappy</text>
+      
+      <line x1="32" y1="359" x2="282" y2="359" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 32 359 H 282 V 378 Q 282 384 276 384 H 38 Q 32 384 32 378 Z" fill="#f4f4f5"/>
+      <text x="45" y="375.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">web/index.html · web/app.js</text>
+    
+      <rect class="node-ring" x="32" y="214" width="250" height="170" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-neon-auth" data-scopes="all auth" filter="url(#shadow)">
+      <rect class="node-bg" x="32" y="430" width="250" height="132" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="45" y="441" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="50" y="446" width="18" height="18" viewBox="0 0 24 24" fill="#00C982"><path d="M24 0V24l-9.365-8.045V24H0V0ZM2.942 21.087h8.751V9.563l9.365 8.204V2.919L2.942 2.914Z"/></svg>
+  
+    <rect x="78" y="441" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="83" y="446" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m3.5 6 8.5 6.5L20.5 6"/><circle cx="18.2" cy="17.2" r="3.6" fill="#00C982" stroke="#ffffff" stroke-width="1.2"/></svg>
+  
+      <text x="114" y="453" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Neon Auth [4]</text>
+      <text x="114" y="468" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Managed Better Auth · Live</text>
+      <line x1="44" y1="477" x2="270" y2="477" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="46" y="495" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Email OTP &amp; 15m Magic Link</text><text x="46" y="513.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Encrypted follow-ups &amp; sync</text>
+      
+      <line x1="32" y1="537" x2="282" y2="537" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 32 537 H 282 V 556 Q 282 562 276 562 H 38 Q 32 562 32 556 Z" fill="#f4f4f5"/>
+      <text x="45" y="553.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">src/auth.rs · EdDSA JWKS</text>
+    
+      <rect class="node-ring" x="32" y="430" width="250" height="132" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-dashboard" data-scopes="all analytics" filter="url(#shadow)">
+      <rect class="node-bg" x="32" y="612" width="250" height="174" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="45" y="623" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="50" y="628" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="20" x2="21" y2="20" stroke="#111111"/><rect x="5" y="11" width="3.5" height="9" rx="0.8" fill="#2563EB" stroke="none"/><rect x="10.25" y="6" width="3.5" height="14" rx="0.8" fill="#16A34A" stroke="none"/><rect x="15.5" y="9" width="3.5" height="11" rx="0.8" fill="#111111" stroke="none"/></svg>
+  
+      <text x="81" y="635" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Analytics Dashboard</text>
+      <text x="81" y="650" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Live Telemetry &amp; Feedback</text>
+      <line x1="44" y1="659" x2="270" y2="659" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="46" y="677" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Human vs AI Sentiment split</text><text x="46" y="695.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Categories &amp; response latency</text><text x="46" y="714" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Query + thread tokens &amp; USD</text>
+      
+      <line x1="32" y1="761" x2="282" y2="761" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 32 761 H 282 V 780 Q 282 786 276 786 H 38 Q 32 786 32 780 Z" fill="#f4f4f5"/>
+      <text x="45" y="777.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">GET /api/analytics · web/app.js</text>
+    
+      <rect class="node-ring" x="32" y="612" width="250" height="174" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  <!-- Zone 02: Rust + Axum Enclave -->
+  
+    <g class="arch-node" data-node="node-guard" data-scopes="all chat resume auth analytics" filter="url(#shadow)">
+      <rect class="node-bg" x="364" y="214" width="234" height="172" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="377" y="225" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="382" y="230" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><rect x="9" y="10.5" width="6" height="4.8" rx="1" fill="#0F766E" stroke="none"/><path d="M10.2 10.5V9a1.8 1.8 0 0 1 3.6 0v1.5" stroke="#0F766E" stroke-width="1.8"/></svg>
+  
+      <text x="413" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Session &amp; Crypto Guard</text>
+      <text x="413" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Isolation &amp; AES-256-GCM</text>
+      <line x1="376" y1="261" x2="586" y2="261" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="378" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• HttpOnly cookie / EdDSA JWT</text><text x="378" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• SHA-256 AAD + AES-256-GCM</text><text x="378" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Origin, CSP, 12 req/min cap</text>
+      
+      <line x1="364" y1="361" x2="598" y2="361" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 364 361 H 598 V 380 Q 598 386 592 386 H 370 Q 364 386 364 380 Z" fill="#f4f4f5"/>
+      <text x="377" y="377.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">src/main.rs · src/crypto.rs</text>
+    
+      <rect class="node-ring" x="364" y="214" width="234" height="172" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-orchestrator" data-scopes="all chat resume auth analytics public" filter="url(#shadow)">
+      <rect class="node-bg" x="664" y="214" width="252" height="172" rx="7" fill="#ffffff" stroke="#09090b" stroke-width="2.2"/>
+      
+    <rect x="677" y="225" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="682" y="230" width="18" height="18" viewBox="0 0 24 24" fill="#000000"><path d="M23.8346 11.7033l-1.0073-.6236a13.7268 13.7268 0 00-.0283-.2936l.8656-.8069a.3483.3483 0 00-.1154-.578l-1.1066-.414a8.4958 8.4958 0 00-.087-.2856l.6904-.9587a.3462.3462 0 00-.2257-.5446l-1.1663-.1894a9.3574 9.3574 0 00-.1407-.2622l.49-1.0761a.3437.3437 0 00-.0274-.3361.3486.3486 0 00-.3006-.154l-1.1845.0416a6.7444 6.7444 0 00-.1873-.2268l.2723-1.153a.3472.3472 0 00-.417-.4172l-1.1532.2724a14.0183 14.0183 0 00-.2278-.1873l.0415-1.1845a.3442.3442 0 00-.49-.328l-1.076.491c-.0872-.0476-.1742-.0952-.2623-.1407l-.1903-1.1673A.3483.3483 0 0016.256.955l-.9597.6905a8.4867 8.4867 0 00-.2855-.086l-.414-1.1066a.3483.3483 0 00-.5781-.1154l-.8069.8666a9.2936 9.2936 0 00-.2936-.0284L12.2946.1683a.3462.3462 0 00-.5892 0l-.6236 1.0073a13.7383 13.7383 0 00-.2936.0284L9.9803.3374a.3462.3462 0 00-.578.1154l-.4141 1.1065c-.0962.0274-.1903.0567-.2855.086L7.744.955a.3483.3483 0 00-.5447.2258L7.009 2.348a9.3574 9.3574 0 00-.2622.1407l-1.0762-.491a.3462.3462 0 00-.49.328l.0416 1.1845a7.9826 7.9826 0 00-.2278.1873L3.8413 3.425a.3472.3472 0 00-.4171.4171l.2713 1.1531c-.0628.075-.1255.1509-.1863.2268l-1.1845-.0415a.3462.3462 0 00-.328.49l.491 1.0761a9.167 9.167 0 00-.1407.2622l-1.1662.1894a.3483.3483 0 00-.2258.5446l.6904.9587a13.303 13.303 0 00-.087.2855l-1.1065.414a.3483.3483 0 00-.1155.5781l.8656.807a9.2936 9.2936 0 00-.0283.2935l-1.0073.6236a.3442.3442 0 000 .5892l1.0073.6236c.008.0982.0182.1964.0283.2936l-.8656.8079a.3462.3462 0 00.1155.578l1.1065.4141c.0273.0962.0567.1914.087.2855l-.6904.9587a.3452.3452 0 00.2268.5447l1.1662.1893c.0456.088.0922.1751.1408.2622l-.491 1.0762a.3462.3462 0 00.328.49l1.1834-.0415c.0618.0769.1235.1528.1873.2277l-.2713 1.1541a.3462.3462 0 00.4171.4161l1.153-.2713c.075.0638.151.1255.2279.1863l-.0415 1.1845a.3442.3442 0 00.49.327l1.0761-.49c.087.0486.1741.0951.2622.1407l.1903 1.1662a.3483.3483 0 00.5447.2268l.9587-.6904a9.299 9.299 0 00.2855.087l.414 1.1066a.3452.3452 0 00.5781.1154l.8079-.8656c.0972.0111.1954.0203.2936.0294l.6236 1.0073a.3472.3472 0 00.5892 0l.6236-1.0073c.0982-.0091.1964-.0183.2936-.0294l.8069.8656a.3483.3483 0 00.578-.1154l.4141-1.1066a8.4626 8.4626 0 00.2855-.087l.9587.6904a.3452.3452 0 00.5447-.2268l.1903-1.1662c.088-.0456.1751-.0931.2622-.1407l1.0762.49a.3472.3472 0 00.49-.327l-.0415-1.1845a6.7267 6.7267 0 00.2267-.1863l1.1531.2713a.3472.3472 0 00.4171-.416l-.2713-1.1542c.0628-.0749.1255-.1508.1863-.2278l1.1845.0415a.3442.3442 0 00.328-.49l-.49-1.076c.0475-.0872.0951-.1742.1407-.2623l1.1662-.1893a.3483.3483 0 00.2258-.5447l-.6904-.9587.087-.2855 1.1066-.414a.3462.3462 0 00.1154-.5781l-.8656-.8079c.0101-.0972.0202-.1954.0283-.2936l1.0073-.6236a.3442.3442 0 000-.5892zm-6.7413 8.3551a.7138.7138 0 01.2986-1.396.714.714 0 11-.2997 1.396zm-.3422-2.3142a.649.649 0 00-.7715.5l-.3573 1.6685c-1.1035.501-2.3285.7795-3.6193.7795a8.7368 8.7368 0 01-3.6951-.814l-.3574-1.6684a.648.648 0 00-.7714-.499l-1.473.3158a8.7216 8.7216 0 01-.7613-.898h7.1676c.081 0 .1356-.0141.1356-.088v-2.536c0-.074-.0536-.0881-.1356-.0881h-2.0966v-1.6077h2.2677c.2065 0 1.1065.0587 1.394 1.2088.0901.3533.2875 1.5044.4232 1.8729.1346.413.6833 1.2381 1.2685 1.2381h3.5716a.7492.7492 0 00.1296-.0131 8.7874 8.7874 0 01-.8119.9526zM6.8369 20.024a.714.714 0 11-.2997-1.396.714.714 0 01.2997 1.396zM4.1177 8.9972a.7137.7137 0 11-1.304.5791.7137.7137 0 011.304-.579zm-.8352 1.9813l1.5347-.6824a.65.65 0 00.33-.8585l-.3158-.7147h1.2432v5.6025H3.5669a8.7753 8.7753 0 01-.2834-3.348zm6.7343-.5437V8.7836h2.9601c.153 0 1.0792.1772 1.0792.8697 0 .575-.7107.7815-1.2948.7815zm10.7574 1.4862c0 .2187-.008.4363-.0243.651h-.9c-.09 0-.1265.0586-.1265.1477v.413c0 .973-.5487 1.1846-1.0296 1.2382-.4576.0517-.9648-.1913-1.0275-.4717-.2704-1.5186-.7198-1.8436-1.4305-2.4034.8817-.5599 1.799-1.386 1.799-2.4915 0-1.1936-.819-1.9458-1.3769-2.3153-.7825-.5163-1.6491-.6195-1.883-.6195H5.4682a8.7651 8.7651 0 014.907-2.7699l1.0974 1.151a.648.648 0 00.9182.0213l1.227-1.1743a8.7753 8.7753 0 016.0044 4.2762l-.8403 1.8982a.652.652 0 00.33.8585l1.6178.7188c.0283.2875.0425.577.0425.8717zm-9.3006-9.5993a.7128.7128 0 11.984 1.0316.7137.7137 0 01-.984-1.0316zm8.3389 6.71a.7107.7107 0 01.9395-.3625.7137.7137 0 11-.9405.3635z"/></svg>
+  
+      <text x="713" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Rust Agent Orchestrator</text>
+      <text x="713" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Axum 0.8 + Tokio Parallel Core</text>
+      <line x1="676" y1="261" x2="904" y2="261" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="678" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Last 5 turns · Sem(6) cap</text><text x="678" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• tokio::join!(Answer, Mood)</text><text x="678" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Hard PII firewall to MCPs</text>
+      
+      <line x1="664" y1="361" x2="916" y2="361" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 664 361 H 916 V 380 Q 916 386 910 386 H 670 Q 664 386 664 380 Z" fill="#111111"/>
+      <text x="677" y="377.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#ffffff">main.rs · agent.rs · jobs.rs</text>
+    
+      <rect class="node-ring" x="664" y="214" width="252" height="172" rx="7" fill="none" stroke="#09090b" stroke-width="2.2"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-parser" data-scopes="all resume" filter="url(#shadow)">
+      <rect class="node-bg" x="982" y="214" width="234" height="172" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="995" y="225" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1000" y="230" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 2h9l5 5v15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" stroke="#111111" stroke-width="1.8"/><path d="M14 2v5h5" stroke="#111111" stroke-width="1.8"/><rect x="1.5" y="11" width="11" height="7" rx="1.4" fill="#DC2626"/><text x="7" y="16.1" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="4.7" font-weight="800" fill="#ffffff">PDF</text><rect x="13" y="11" width="9.8" height="7" rx="1.4" fill="#2B579A"/><text x="17.9" y="16.1" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="4.5" font-weight="800" fill="#ffffff">DOC</text></svg>
+  
+      <text x="1031" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">In-Memory Parser</text>
+      <text x="1031" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Zero-PII Resume Enclave</text>
+      <line x1="994" y1="261" x2="1204" y2="261" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="996" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• PDF: pdftotext (env_clear)</text><text x="996" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• DOCX: quick-xml + ZIP guard</text><text x="996" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Skills, years, degrees ONLY</text>
+      
+      <line x1="982" y1="361" x2="1216" y2="361" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 982 361 H 1216 V 380 Q 1216 386 1210 386 H 988 Q 982 386 982 380 Z" fill="#f4f4f5"/>
+      <text x="995" y="377.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">src/resume.rs · 0 PII Stored</text>
+    
+      <rect class="node-ring" x="982" y="214" width="234" height="172" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-ranker" data-scopes="all resume" filter="url(#shadow)">
+      <rect class="node-bg" x="1282" y="214" width="230" height="172" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="1295" y="225" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1300" y="230" width="18" height="18" viewBox="0 0 24 24" fill="#000000"><path d="M23.8346 11.7033l-1.0073-.6236a13.7268 13.7268 0 00-.0283-.2936l.8656-.8069a.3483.3483 0 00-.1154-.578l-1.1066-.414a8.4958 8.4958 0 00-.087-.2856l.6904-.9587a.3462.3462 0 00-.2257-.5446l-1.1663-.1894a9.3574 9.3574 0 00-.1407-.2622l.49-1.0761a.3437.3437 0 00-.0274-.3361.3486.3486 0 00-.3006-.154l-1.1845.0416a6.7444 6.7444 0 00-.1873-.2268l.2723-1.153a.3472.3472 0 00-.417-.4172l-1.1532.2724a14.0183 14.0183 0 00-.2278-.1873l.0415-1.1845a.3442.3442 0 00-.49-.328l-1.076.491c-.0872-.0476-.1742-.0952-.2623-.1407l-.1903-1.1673A.3483.3483 0 0016.256.955l-.9597.6905a8.4867 8.4867 0 00-.2855-.086l-.414-1.1066a.3483.3483 0 00-.5781-.1154l-.8069.8666a9.2936 9.2936 0 00-.2936-.0284L12.2946.1683a.3462.3462 0 00-.5892 0l-.6236 1.0073a13.7383 13.7383 0 00-.2936.0284L9.9803.3374a.3462.3462 0 00-.578.1154l-.4141 1.1065c-.0962.0274-.1903.0567-.2855.086L7.744.955a.3483.3483 0 00-.5447.2258L7.009 2.348a9.3574 9.3574 0 00-.2622.1407l-1.0762-.491a.3462.3462 0 00-.49.328l.0416 1.1845a7.9826 7.9826 0 00-.2278.1873L3.8413 3.425a.3472.3472 0 00-.4171.4171l.2713 1.1531c-.0628.075-.1255.1509-.1863.2268l-1.1845-.0415a.3462.3462 0 00-.328.49l.491 1.0761a9.167 9.167 0 00-.1407.2622l-1.1662.1894a.3483.3483 0 00-.2258.5446l.6904.9587a13.303 13.303 0 00-.087.2855l-1.1065.414a.3483.3483 0 00-.1155.5781l.8656.807a9.2936 9.2936 0 00-.0283.2935l-1.0073.6236a.3442.3442 0 000 .5892l1.0073.6236c.008.0982.0182.1964.0283.2936l-.8656.8079a.3462.3462 0 00.1155.578l1.1065.4141c.0273.0962.0567.1914.087.2855l-.6904.9587a.3452.3452 0 00.2268.5447l1.1662.1893c.0456.088.0922.1751.1408.2622l-.491 1.0762a.3462.3462 0 00.328.49l1.1834-.0415c.0618.0769.1235.1528.1873.2277l-.2713 1.1541a.3462.3462 0 00.4171.4161l1.153-.2713c.075.0638.151.1255.2279.1863l-.0415 1.1845a.3442.3442 0 00.49.327l1.0761-.49c.087.0486.1741.0951.2622.1407l.1903 1.1662a.3483.3483 0 00.5447.2268l.9587-.6904a9.299 9.299 0 00.2855.087l.414 1.1066a.3452.3452 0 00.5781.1154l.8079-.8656c.0972.0111.1954.0203.2936.0294l.6236 1.0073a.3472.3472 0 00.5892 0l.6236-1.0073c.0982-.0091.1964-.0183.2936-.0294l.8069.8656a.3483.3483 0 00.578-.1154l.4141-1.1066a8.4626 8.4626 0 00.2855-.087l.9587.6904a.3452.3452 0 00.5447-.2268l.1903-1.1662c.088-.0456.1751-.0931.2622-.1407l1.0762.49a.3472.3472 0 00.49-.327l-.0415-1.1845a6.7267 6.7267 0 00.2267-.1863l1.1531.2713a.3472.3472 0 00.4171-.416l-.2713-1.1542c.0628-.0749.1255-.1508.1863-.2278l1.1845.0415a.3442.3442 0 00.328-.49l-.49-1.076c.0475-.0872.0951-.1742.1407-.2623l1.1662-.1893a.3483.3483 0 00.2258-.5447l-.6904-.9587.087-.2855 1.1066-.414a.3462.3462 0 00.1154-.5781l-.8656-.8079c.0101-.0972.0202-.1954.0283-.2936l1.0073-.6236a.3442.3442 0 000-.5892zm-6.7413 8.3551a.7138.7138 0 01.2986-1.396.714.714 0 11-.2997 1.396zm-.3422-2.3142a.649.649 0 00-.7715.5l-.3573 1.6685c-1.1035.501-2.3285.7795-3.6193.7795a8.7368 8.7368 0 01-3.6951-.814l-.3574-1.6684a.648.648 0 00-.7714-.499l-1.473.3158a8.7216 8.7216 0 01-.7613-.898h7.1676c.081 0 .1356-.0141.1356-.088v-2.536c0-.074-.0536-.0881-.1356-.0881h-2.0966v-1.6077h2.2677c.2065 0 1.1065.0587 1.394 1.2088.0901.3533.2875 1.5044.4232 1.8729.1346.413.6833 1.2381 1.2685 1.2381h3.5716a.7492.7492 0 00.1296-.0131 8.7874 8.7874 0 01-.8119.9526zM6.8369 20.024a.714.714 0 11-.2997-1.396.714.714 0 01.2997 1.396zM4.1177 8.9972a.7137.7137 0 11-1.304.5791.7137.7137 0 011.304-.579zm-.8352 1.9813l1.5347-.6824a.65.65 0 00.33-.8585l-.3158-.7147h1.2432v5.6025H3.5669a8.7753 8.7753 0 01-.2834-3.348zm6.7343-.5437V8.7836h2.9601c.153 0 1.0792.1772 1.0792.8697 0 .575-.7107.7815-1.2948.7815zm10.7574 1.4862c0 .2187-.008.4363-.0243.651h-.9c-.09 0-.1265.0586-.1265.1477v.413c0 .973-.5487 1.1846-1.0296 1.2382-.4576.0517-.9648-.1913-1.0275-.4717-.2704-1.5186-.7198-1.8436-1.4305-2.4034.8817-.5599 1.799-1.386 1.799-2.4915 0-1.1936-.819-1.9458-1.3769-2.3153-.7825-.5163-1.6491-.6195-1.883-.6195H5.4682a8.7651 8.7651 0 014.907-2.7699l1.0974 1.151a.648.648 0 00.9182.0213l1.227-1.1743a8.7753 8.7753 0 016.0044 4.2762l-.8403 1.8982a.652.652 0 00.33.8585l1.6178.7188c.0283.2875.0425.577.0425.8717zm-9.3006-9.5993a.7128.7128 0 11.984 1.0316.7137.7137 0 01-.984-1.0316zm8.3389 6.71a.7107.7107 0 01.9395-.3625.7137.7137 0 11-.9405.3635z"/></svg>
+  
+      <text x="1331" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Rust Fit Ranker [7]</text>
+      <text x="1331" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Deterministic Job Scorer</text>
+      <line x1="1294" y1="261" x2="1500" y2="261" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="1296" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• (100*m/listed) - exp gap</text><text x="1296" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Caps seniority penalty -50</text><text x="1296" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• 95 ms / 20M scores (live)</text>
+      
+      <line x1="1282" y1="361" x2="1512" y2="361" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 1282 361 H 1512 V 380 Q 1512 386 1506 386 H 1288 Q 1282 386 1282 380 Z" fill="#f4f4f5"/>
+      <text x="1295" y="377.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">src/rank.rs · src/jobs.rs</text>
+    
+      <rect class="node-ring" x="1282" y="214" width="230" height="172" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  <!-- Zone 03: AI Gateway & Grounded KB -->
+  
+    <g class="arch-node" data-node="node-gateway" data-scopes="all chat analytics" filter="url(#shadow)">
+      <rect class="node-bg" x="684" y="44" width="612" height="112" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="697" y="55" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="702" y="60" width="18" height="18" viewBox="0 0 24 24" fill="#00C982"><path d="M24 0V24l-9.365-8.045V24H0V0ZM2.942 21.087h8.751V9.563l9.365 8.204V2.919L2.942 2.914Z"/></svg>
+  
+    <rect x="730" y="55" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="735" y="60" width="18" height="18" viewBox="0 0 24 24" fill="#4D6BFE"><path d="M23.748 4.651c-.254-.124-.364.113-.512.233-.051.04-.094.09-.137.137-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.155-.708-.311-.955-.65-.172-.24-.219-.509-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.094.172.187.129.323-.082.28-.18.553-.266.833-.055.179-.137.218-.328.14a5.5 5.5 0 0 1-1.737-1.179c-.857-.828-1.631-1.743-2.597-2.46a12 12 0 0 0-.689-.47c-.985-.957.13-1.743.387-1.836.27-.098.094-.433-.778-.428-.872.003-1.67.295-2.687.685a3 3 0 0 1-.465.136 9.6 9.6 0 0 0-2.883-.101c-1.885.21-3.39 1.1-4.497 2.622C.082 8.776-.231 10.854.152 13.02c.403 2.284 1.568 4.175 3.36 5.653 1.857 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.132-.284 4.994-1.86.47.234.962.328 1.78.398.629.058 1.235-.031 1.705-.129.735-.155.684-.836.418-.961-2.155-1.004-1.682-.595-2.112-.926 1.095-1.295 2.768-3.598 3.284-6.733.05-.346.115-.834.108-1.114-.004-.171.035-.238.23-.257a4.2 4.2 0 0 0 1.545-.475c1.397-.763 1.96-2.016 2.093-3.517.02-.23-.004-.467-.247-.588M11.58 18.168c-2.088-1.642-3.101-2.183-3.52-2.16-.39.024-.32.472-.234.763.09.288.207.487.371.74.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.168-1.361-.801-2.5-1.86-3.301-3.306-.775-1.393-1.225-2.888-1.299-4.482-.02-.385.094-.522.477-.592a4.7 4.7 0 0 1 1.53-.038c2.131.311 3.946 1.264 5.467 2.774.868.86 1.525 1.887 2.202 2.89.72 1.066 1.494 2.082 2.48 2.915.348.291.626.513.892.677-.802.09-2.14.109-3.055-.615zm1.001-6.44a.306.306 0 0 1 .415-.287.3.3 0 0 1 .113.074.3.3 0 0 1 .086.214c0 .17-.136.307-.308.307a.303.303 0 0 1-.306-.307m3.11 1.596c-.2.081-.4.151-.591.16a1.25 1.25 0 0 1-.798-.254c-.274-.23-.47-.358-.551-.758a1.7 1.7 0 0 1 .015-.588c.07-.327-.007-.537-.238-.727-.188-.156-.426-.199-.689-.199a.6.6 0 0 1-.254-.078.253.253 0 0 1-.114-.358 1 1 0 0 1 .192-.21c.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.392.451.462.576.685.915.176.264.336.536.446.848.066.194-.02.353-.25.45"/></svg>
+  
+    <rect x="763" y="55" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="768" y="60" width="18" height="18" viewBox="0 0 24 24" fill="#1A73E8"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></svg>
+  
+      <text x="799" y="67" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Neon AI Gateway — Dual-Model + Gemini Credits Drop-In [4]</text>
+      <text x="799" y="82" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">OpenAI-Compatible Chat + SystemOne Classifier · Live Startup Rate Check</text>
+      <line x1="696" y1="91" x2="1284" y2="91" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="698" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Primary Answer: deepseek-v4-1-flash-1214-fast ($0/1M) · GEMINI_API_KEY Auto-Switch</text><text x="698" y="127.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Parallel AI Sentiment: openjev-qwen35-4b ($0.042/1M input) via /typesafe/v1/systemone</text>
+      
+      <rect class="node-ring" x="684" y="44" width="612" height="112" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-kb" data-scopes="all chat" filter="url(#shadow)">
+      <rect class="node-bg" x="1368" y="44" width="518" height="112" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="1381" y="55" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1386" y="60" width="18" height="18" viewBox="0 0 24 24" fill="#4285F4"><path d="M14.727 6.727H14V0H4.91c-.905 0-1.637.732-1.637 1.636v20.728c0 .904.732 1.636 1.636 1.636h14.182c.904 0 1.636-.732 1.636-1.636V6.727h-6zm-.545 10.455H7.09v-1.364h7.09v1.364zm2.727-3.273H7.091v-1.364h9.818v1.364zm0-3.273H7.091V9.273h9.818v1.363zM14.727 6h6l-6-6v6z"/></svg>
+  
+      <text x="1417" y="67" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Alumnx Curated Knowledge Base [1]</text>
+      <text x="1417" y="82" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Compiled Grounding Store · Zero Free-Form Hallucination</text>
+      <line x1="1380" y1="91" x2="1874" y2="91" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="1382" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• 54 verified Q&amp;A facts (knowledge.json) w/ #heading= citations</text><text x="1382" y="127.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Picks 1–3 Fact IDs or abstains -&gt; support@alumnx.com</text>
+      
+      <rect class="node-ring" x="1368" y="44" width="518" height="112" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  <!-- Zone 04: 3 Individually Routed Isolated MCP Servers -->
+  
+    <g class="arch-node" data-node="node-alumnx-mcp" data-scopes="all resume" filter="url(#shadow)">
+      <rect class="node-bg" x="1598" y="214" width="288" height="172" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="1611" y="225" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1616" y="230" width="18" height="18" viewBox="0 0 24 24" fill="#111111"><path d="M13.85 0a4.16 4.16 0 0 0-2.95 1.217L1.456 10.66a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l9.442-9.442a2.49 2.49 0 0 1 3.541 0 2.49 2.49 0 0 1 0 3.541L8.59 12.97l-.1.1a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l.1-.098 7.03-7.034a2.49 2.49 0 0 1 3.542 0l.049.05a2.49 2.49 0 0 1 0 3.54l-8.54 8.54a1.96 1.96 0 0 0 0 2.755l1.753 1.753a.835.835 0 0 0 1.18 0 .835.835 0 0 0 0-1.18l-1.753-1.753a.266.266 0 0 1 0-.394l8.54-8.54a4.185 4.185 0 0 0 0-5.9l-.05-.05a4.16 4.16 0 0 0-2.95-1.218c-.2 0-.401.02-.6.048a4.17 4.17 0 0 0-1.17-3.552A4.16 4.16 0 0 0 13.85 0m0 3.333a.84.84 0 0 0-.59.245L6.275 10.56a4.186 4.186 0 0 0 0 5.902 4.186 4.186 0 0 0 5.902 0L19.16 9.48a.835.835 0 0 0 0-1.18.835.835 0 0 0-1.18 0l-6.985 6.984a2.49 2.49 0 0 1-3.54 0 2.49 2.49 0 0 1 0-3.54l6.983-6.985a.835.835 0 0 0 0-1.18.84.84 0 0 0-.59-.245"/></svg>
+  
+      <text x="1647" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Alumnx Jobs MCP [3]</text>
+      <text x="1647" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">api.alumnx.com/mcp/&lt;id&gt;</text>
+      <line x1="1610" y1="261" x2="1874" y2="261" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="1612" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Streamable HTTP (2025-06-18)</text><text x="1612" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• search_jobs_by_resume + keyword</text><text x="1612" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Host pinned; post_job blocked</text>
+      
+      <line x1="1598" y1="361" x2="1886" y2="361" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 1598 361 H 1886 V 380 Q 1886 386 1880 386 H 1604 Q 1598 386 1598 380 Z" fill="#111111"/>
+      <text x="1611" y="377.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#ffffff">READ-ONLY · src/mcp.rs</text>
+    
+      <rect class="node-ring" x="1598" y="214" width="288" height="172" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-exa-mcp" data-scopes="all public" filter="url(#shadow)">
+      <rect class="node-bg" x="1598" y="416" width="288" height="148" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="1611" y="427" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1616" y="432" width="18" height="18" viewBox="0 0 24 24" fill="#111111"><path d="M13.85 0a4.16 4.16 0 0 0-2.95 1.217L1.456 10.66a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l9.442-9.442a2.49 2.49 0 0 1 3.541 0 2.49 2.49 0 0 1 0 3.541L8.59 12.97l-.1.1a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l.1-.098 7.03-7.034a2.49 2.49 0 0 1 3.542 0l.049.05a2.49 2.49 0 0 1 0 3.54l-8.54 8.54a1.96 1.96 0 0 0 0 2.755l1.753 1.753a.835.835 0 0 0 1.18 0 .835.835 0 0 0 0-1.18l-1.753-1.753a.266.266 0 0 1 0-.394l8.54-8.54a4.185 4.185 0 0 0 0-5.9l-.05-.05a4.16 4.16 0 0 0-2.95-1.218c-.2 0-.401.02-.6.048a4.17 4.17 0 0 0-1.17-3.552A4.16 4.16 0 0 0 13.85 0m0 3.333a.84.84 0 0 0-.59.245L6.275 10.56a4.186 4.186 0 0 0 0 5.902 4.186 4.186 0 0 0 5.902 0L19.16 9.48a.835.835 0 0 0 0-1.18.835.835 0 0 0-1.18 0l-6.985 6.984a2.49 2.49 0 0 1-3.54 0 2.49 2.49 0 0 1 0-3.54l6.983-6.985a.835.835 0 0 0 0-1.18.84.84 0 0 0-.59-.245"/></svg>
+  
+    <rect x="1644" y="427" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1649" y="432" width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="1.5" y="1.5" width="21" height="21" rx="4.5" fill="#1F40ED"/><path d="M6.8 7h10.4v2.3H9.5v2.3h6.4v2.2H9.5v2.4h7.9V18.5H6.8V7z" fill="#ffffff"/></svg>
+  
+      <text x="1680" y="439" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Exa Public MCP [5]</text>
+      <text x="1680" y="454" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Dedicated App · mcp.exa.ai</text>
+      <line x1="1610" y1="463" x2="1874" y2="463" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="1612" y="481" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• web_search_advanced_exa (live)</text><text x="1612" y="499.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Domain-pinned: alumnx.com ONLY</text>
+      
+      <line x1="1598" y1="539" x2="1886" y2="539" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 1598 539 H 1886 V 558 Q 1886 564 1880 564 H 1604 Q 1598 564 1598 558 Z" fill="#f4f4f5"/>
+      <text x="1611" y="555.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">src/mcp.rs · src/jobs.rs · 0 PII</text>
+    
+      <rect class="node-ring" x="1598" y="416" width="288" height="148" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-context-mcp" data-scopes="all public resume" filter="url(#shadow)">
+      <rect class="node-bg" x="1598" y="612" width="288" height="174" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="1611" y="623" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1616" y="628" width="18" height="18" viewBox="0 0 24 24" fill="#111111"><path d="M13.85 0a4.16 4.16 0 0 0-2.95 1.217L1.456 10.66a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l9.442-9.442a2.49 2.49 0 0 1 3.541 0 2.49 2.49 0 0 1 0 3.541L8.59 12.97l-.1.1a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l.1-.098 7.03-7.034a2.49 2.49 0 0 1 3.542 0l.049.05a2.49 2.49 0 0 1 0 3.54l-8.54 8.54a1.96 1.96 0 0 0 0 2.755l1.753 1.753a.835.835 0 0 0 1.18 0 .835.835 0 0 0 0-1.18l-1.753-1.753a.266.266 0 0 1 0-.394l8.54-8.54a4.185 4.185 0 0 0 0-5.9l-.05-.05a4.16 4.16 0 0 0-2.95-1.218c-.2 0-.401.02-.6.048a4.17 4.17 0 0 0-1.17-3.552A4.16 4.16 0 0 0 13.85 0m0 3.333a.84.84 0 0 0-.59.245L6.275 10.56a4.186 4.186 0 0 0 0 5.902 4.186 4.186 0 0 0 5.902 0L19.16 9.48a.835.835 0 0 0 0-1.18.835.835 0 0 0-1.18 0l-6.985 6.984a2.49 2.49 0 0 1-3.54 0 2.49 2.49 0 0 1 0-3.54l6.983-6.985a.835.835 0 0 0 0-1.18.84.84 0 0 0-.59-.245"/></svg>
+  
+    <rect x="1644" y="623" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1649" y="628" width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="#0284C7" stroke-width="2"/><line x1="2.5" y1="12" x2="21.5" y2="12" stroke="#0284C7" stroke-width="1.7"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19z" stroke="#0284C7" stroke-width="1.7"/><circle cx="18.2" cy="6.2" r="3" fill="#0D9488" stroke="#ffffff" stroke-width="1.2"/></svg>
+  
+      <text x="1680" y="635" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Context.dev MCP [6]</text>
+      <text x="1680" y="650" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Dedicated App · OAuth 2.1 / Key</text>
+      <line x1="1610" y1="659" x2="1874" y2="659" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="1612" y="677" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• mcp.context.dev/mcp (2025-06-18)</text><text x="1612" y="695.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Public role &amp; company context</text><text x="1612" y="714" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• PII-stripped titles ONLY</text>
+      
+      <line x1="1598" y1="761" x2="1886" y2="761" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 1598 761 H 1886 V 780 Q 1886 786 1880 786 H 1604 Q 1598 786 1598 780 Z" fill="#f4f4f5"/>
+      <text x="1611" y="777.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">src/mcp.rs · src/jobs.rs · 0 PII</text>
+    
+      <rect class="node-ring" x="1598" y="612" width="288" height="174" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  <!-- Zone 05: Neon Lakebase Postgres & Encrypted Ledger -->
+  
+    <g class="arch-node" data-node="node-postgres" data-scopes="all chat auth analytics" filter="url(#shadow)">
+      <rect class="node-bg" x="364" y="612" width="552" height="174" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="377" y="623" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="382" y="628" width="18" height="18" viewBox="0 0 24 24" fill="#4169E1"><path d="M23.5594 14.7228a.5269.5269 0 0 0-.0563-.1191c-.139-.2632-.4768-.3418-1.0074-.2321-1.6533.3411-2.2935.1312-2.5256-.0191 1.342-2.0482 2.445-4.522 3.0411-6.8297.2714-1.0507.7982-3.5237.1222-4.7316a1.5641 1.5641 0 0 0-.1509-.235C21.6931.9086 19.8007.0248 17.5099.0005c-1.4947-.0158-2.7705.3461-3.1161.4794a9.449 9.449 0 0 0-.5159-.0816 8.044 8.044 0 0 0-1.3114-.1278c-1.1822-.0184-2.2038.2642-3.0498.8406-.8573-.3211-4.7888-1.645-7.2219.0788C.9359 2.1526.3086 3.8733.4302 6.3043c.0409.818.5069 3.334 1.2423 5.7436.4598 1.5065.9387 2.7019 1.4334 3.582.553.9942 1.1259 1.5933 1.7143 1.7895.4474.1491 1.1327.1441 1.8581-.7279.8012-.9635 1.5903-1.8258 1.9446-2.2069.4351.2355.9064.3625 1.39.3772a.0569.0569 0 0 0 .0004.0041 11.0312 11.0312 0 0 0-.2472.3054c-.3389.4302-.4094.5197-1.5002.7443-.3102.064-1.1344.2339-1.1464.8115-.0025.1224.0329.2309.0919.3268.2269.4231.9216.6097 1.015.6331 1.3345.3335 2.5044.092 3.3714-.6787-.017 2.231.0775 4.4174.3454 5.0874.2212.5529.7618 1.9045 2.4692 1.9043.2505 0 .5263-.0291.8296-.0941 1.7819-.3821 2.5557-1.1696 2.855-2.9059.1503-.8707.4016-2.8753.5388-4.1012.0169-.0703.0357-.1207.057-.1362.0007-.0005.0697-.0471.4272.0307a.3673.3673 0 0 0 .0443.0068l.2539.0223.0149.001c.8468.0384 1.9114-.1426 2.5312-.4308.6438-.2988 1.8057-1.0323 1.5951-1.6698zM2.371 11.8765c-.7435-2.4358-1.1779-4.8851-1.2123-5.5719-.1086-2.1714.4171-3.6829 1.5623-4.4927 1.8367-1.2986 4.8398-.5408 6.108-.13-.0032.0032-.0066.0061-.0098.0094-2.0238 2.044-1.9758 5.536-1.9708 5.7495-.0002.0823.0066.1989.0162.3593.0348.5873.0996 1.6804-.0735 2.9184-.1609 1.1504.1937 2.2764.9728 3.0892.0806.0841.1648.1631.2518.2374-.3468.3714-1.1004 1.1926-1.9025 2.1576-.5677.6825-.9597.5517-1.0886.5087-.3919-.1307-.813-.5871-1.2381-1.3223-.4796-.839-.9635-2.0317-1.4155-3.5126zm6.0072 5.0871c-.1711-.0428-.3271-.1132-.4322-.1772.0889-.0394.2374-.0902.4833-.1409 1.2833-.2641 1.4815-.4506 1.9143-1.0002.0992-.126.2116-.2687.3673-.4426a.3549.3549 0 0 0 .0737-.1298c.1708-.1513.2724-.1099.4369-.0417.156.0646.3078.26.3695.4752.0291.1016.0619.2945-.0452.4444-.9043 1.2658-2.2216 1.2494-3.1676 1.0128zm2.094-3.988-.0525.141c-.133.3566-.2567.6881-.3334 1.003-.6674-.0021-1.3168-.2872-1.8105-.8024-.6279-.6551-.9131-1.5664-.7825-2.5004.1828-1.3079.1153-2.4468.079-3.0586-.005-.0857-.0095-.1607-.0122-.2199.2957-.2621 1.6659-.9962 2.6429-.7724.4459.1022.7176.4057.8305.928.5846 2.7038.0774 3.8307-.3302 4.7363-.084.1866-.1633.3629-.2311.5454zm7.3637 4.5725c-.0169.1768-.0358.376-.0618.5959l-.146.4383a.3547.3547 0 0 0-.0182.1077c-.0059.4747-.054.6489-.115.8693-.0634.2292-.1353.4891-.1794 1.0575-.11 1.4143-.8782 2.2267-2.4172 2.5565-1.5155.3251-1.7843-.4968-2.0212-1.2217a6.5824 6.5824 0 0 0-.0769-.2266c-.2154-.5858-.1911-1.4119-.1574-2.5551.0165-.5612-.0249-1.9013-.3302-2.6462.0044-.2932.0106-.5909.019-.8918a.3529.3529 0 0 0-.0153-.1126 1.4927 1.4927 0 0 0-.0439-.208c-.1226-.4283-.4213-.7866-.7797-.9351-.1424-.059-.4038-.1672-.7178-.0869.067-.276.1831-.5875.309-.9249l.0529-.142c.0595-.16.134-.3257.213-.5012.4265-.9476 1.0106-2.2453.3766-5.1772-.2374-1.0981-1.0304-1.6343-2.2324-1.5098-.7207.0746-1.3799.3654-1.7088.5321a5.6716 5.6716 0 0 0-.1958.1041c.0918-1.1064.4386-3.1741 1.7357-4.4823a4.0306 4.0306 0 0 1 .3033-.276.3532.3532 0 0 0 .1447-.0644c.7524-.5706 1.6945-.8506 2.802-.8325.4091.0067.8017.0339 1.1742.081 1.939.3544 3.2439 1.4468 4.0359 2.3827.8143.9623 1.2552 1.9315 1.4312 2.4543-1.3232-.1346-2.2234.1268-2.6797.779-.9926 1.4189.543 4.1729 1.2811 5.4964.1353.2426.2522.4522.2889.5413.2403.5825.5515.9713.7787 1.2552.0696.087.1372.1714.1885.245-.4008.1155-1.1208.3825-1.0552 1.717-.0123.1563-.0423.4469-.0834.8148-.0461.2077-.0702.4603-.0994.7662zm.8905-1.6211c-.0405-.8316.2691-.9185.5967-1.0105a2.8566 2.8566 0 0 0 .135-.0406 1.202 1.202 0 0 0 .1342.103c.5703.3765 1.5823.4213 3.0068.1344-.2016.1769-.5189.3994-.9533.6011-.4098.1903-1.0957.333-1.7473.3636-.7197.0336-1.0859-.0807-1.1721-.151zm.5695-9.2712c-.0059.3508-.0542.6692-.1054 1.0017-.055.3576-.112.7274-.1264 1.1762-.0142.4368.0404.8909.0932 1.3301.1066.887.216 1.8003-.2075 2.7014a3.5272 3.5272 0 0 1-.1876-.3856c-.0527-.1276-.1669-.3326-.3251-.6162-.6156-1.1041-2.0574-3.6896-1.3193-4.7446.3795-.5427 1.3408-.5661 2.1781-.463zm.2284 7.0137a12.3762 12.3762 0 0 0-.0853-.1074l-.0355-.0444c.7262-1.1995.5842-2.3862.4578-3.4385-.0519-.4318-.1009-.8396-.0885-1.2226.0129-.4061.0666-.7543.1185-1.0911.0639-.415.1288-.8443.1109-1.3505.0134-.0531.0188-.1158.0118-.1902-.0457-.4855-.5999-1.938-1.7294-3.253-.6076-.7073-1.4896-1.4972-2.6889-2.0395.5251-.1066 1.2328-.2035 2.0244-.1859 2.0515.0456 3.6746.8135 4.8242 2.2824a.908.908 0 0 1 .0667.1002c.7231 1.3556-.2762 6.2751-2.9867 10.5405zm-8.8166-6.1162c-.025.1794-.3089.4225-.6211.4225a.5821.5821 0 0 1-.0809-.0056c-.1873-.026-.3765-.144-.5059-.3156-.0458-.0605-.1203-.178-.1055-.2844.0055-.0401.0261-.0985.0925-.1488.1182-.0894.3518-.1226.6096-.0867.3163.0441.6426.1938.6113.4186zm7.9305-.4114c.0111.0792-.049.201-.1531.3102-.0683.0717-.212.1961-.4079.2232a.5456.5456 0 0 1-.075.0052c-.2935 0-.5414-.2344-.5607-.3717-.024-.1765.2641-.3106.5611-.352.297-.0414.6111.0088.6356.1851z"/></svg>
+  
+    <rect x="410" y="623" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="415" y="628" width="18" height="18" viewBox="0 0 24 24" fill="#00C982"><path d="M24 0V24l-9.365-8.045V24H0V0ZM2.942 21.087h8.751V9.563l9.365 8.204V2.919L2.942 2.914Z"/></svg>
+  
+      <text x="446" y="635" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Neon Lakebase Postgres 18 — Encrypted Vault [4]</text>
+      <text x="446" y="650" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Project dark-wave-72648751 · aws-ap-southeast-1 · VerifyFull TLS</text>
+      <line x1="376" y1="659" x2="904" y2="659" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="378" y="677" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• AES-256-GCM (question_enc, reply_enc, email_enc, topic_enc) + owner_hash AAD</text><text x="378" y="695.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Tables: turns, follow_ups, neon_auth.&quot;user&quot; · RLS Enabled · REVOKE PUBLIC</text><text x="378" y="714" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• 0.25–2 CU autoscale · Always-on (suspend=-1) · ~$7.11–$12.44 through Jan 7</text>
+      
+      <line x1="364" y1="761" x2="916" y2="761" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 364 761 H 916 V 780 Q 916 786 910 786 H 370 Q 364 786 364 780 Z" fill="#f4f4f5"/>
+      <text x="377" y="777.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">schema.sql · PgPoolOptions(max=6) · Double-Encrypted At Rest</text>
+    
+      <rect class="node-ring" x="364" y="612" width="552" height="174" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  
+    <g class="arch-node" data-node="node-ledger" data-scopes="all chat analytics" filter="url(#shadow)">
+      <rect class="node-bg" x="988" y="612" width="528" height="174" rx="7" fill="#ffffff" stroke="#18181b" stroke-width="1.4"/>
+      
+    <rect x="1001" y="623" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+    <svg x="1006" y="628" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5" stroke="#111111"/><line x1="3" y1="9" x2="21" y2="9" stroke="#111111"/><line x1="9" y1="9" x2="9" y2="21" stroke="#111111"/><circle cx="15" cy="15" r="2.7" stroke="#16A34A"/><path d="M15 13.7v2.6" stroke="#16A34A"/></svg>
+  
+      <text x="1037" y="635" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Stage-Wise Cost &amp; Dual-Sentiment Ledger</text>
+      <text x="1037" y="650" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Per-Query &amp; Per-Thread Metering Inside turns.stages (JSONB)</text>
+      <line x1="1000" y1="659" x2="1504" y2="659" stroke="#e4e4e7" stroke-width="1"/>
+      <text x="1002" y="677" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Stage 1 (Answer): prompt/completion tokens, latency_ms, nano_usd</text><text x="1002" y="695.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Stage 2 (Sentiment): input/output tokens, latency_ms, exact nano_usd</text><text x="1002" y="714" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Strict Split: Human Rating (turns.feedback) vs AI Inferred (turns.sentiment)</text>
+      
+      <line x1="988" y1="761" x2="1516" y2="761" stroke="#e4e4e7" stroke-width="1"/>
+      <path d="M 988 761 H 1516 V 780 Q 1516 786 1510 786 H 994 Q 988 786 988 780 Z" fill="#f4f4f5"/>
+      <text x="1001" y="777.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">Exact Gateway Usage · Per-Query &amp; Conversation Totals</text>
+    
+      <rect class="node-ring" x="988" y="612" width="528" height="174" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
+    </g>
+  
+
+  <!-- ==================== NUMBERED FLOW STEP BADGES ==================== -->
+  
+    <g class="arch-edge-badge" data-scopes="all chat resume auth analytics">
+      <circle cx="157" cy="176" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="157" y="179.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">1</text>
+      
+        <rect x="170" y="166.5" width="96" height="19" rx="3" fill="#ffffff" fill-opacity="0.96" stroke="#d4d4d8" stroke-width="0.9"/>
+        <text x="218" y="179.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.5" font-weight="700" fill="#111111">Chat / Resume</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all chat resume auth analytics">
+      <circle cx="323" cy="300" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="323" y="303.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">2</text>
+      
+        <rect x="287" y="273" width="72" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="323" y="284" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">POST /api/*</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all chat resume auth analytics">
+      <circle cx="631" cy="300" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="631" y="303.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">3</text>
+      
+        <rect x="608" y="273" width="46" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="631" y="284" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">Scoped</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all chat analytics">
+      <circle cx="800" cy="184" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="800" y="187.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">4</text>
+      
+        <rect x="813" y="174.5" width="136" height="19" rx="3" fill="#ffffff" fill-opacity="0.96" stroke="#d4d4d8" stroke-width="0.9"/>
+        <text x="881" y="187.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.5" font-weight="700" fill="#111111">Parallel LLM + Mood</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all chat">
+      <circle cx="1332" cy="99" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="1332" y="102.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">5</text>
+      
+        <rect x="1305" y="72" width="54" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="1332" y="83" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">1–3 IDs</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all resume">
+      <circle cx="949" cy="300" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="949" y="303.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">6</text>
+      
+        <rect x="929" y="273" width="40" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="949" y="284" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">Bytes</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all resume">
+      <circle cx="1249" cy="300" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="1249" y="303.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">7</text>
+      
+        <rect x="1225" y="273" width="48" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="1249" y="284" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">Profile</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all resume">
+      <circle cx="1555" cy="300" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="1555" y="303.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">8</text>
+      
+        <rect x="1519" y="273" width="72" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="1555" y="284" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">search_jobs</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all public">
+      <circle cx="1210" cy="476" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="1210" y="479.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">9a</text>
+      
+        <rect x="1045" y="449" width="330" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="1210" y="460" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">Exa Route: Public alumnx.com Articles ONLY (No PII)</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all public resume">
+      <circle cx="1210" cy="534" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="1210" y="537.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">9b</text>
+      
+        <rect x="1004" y="507" width="412" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="1210" y="518" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">Context.dev Route: Sanitized Role / Company Context ONLY (No PII)</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all chat auth analytics">
+      <circle cx="730" cy="514" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="730" y="517.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">10</text>
+      
+        <rect x="621" y="504.5" width="96" height="19" rx="3" fill="#ffffff" fill-opacity="0.96" stroke="#d4d4d8" stroke-width="0.9"/>
+        <text x="669" y="517.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.5" font-weight="700" fill="#111111">AES-256 Write</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all auth">
+      <circle cx="157" cy="405" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="157" y="408.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">11</text>
+      
+        <rect x="170" y="395.5" width="78" height="19" rx="3" fill="#ffffff" fill-opacity="0.96" stroke="#d4d4d8" stroke-width="0.9"/>
+        <text x="209" y="408.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.5" font-weight="700" fill="#111111">OTP / Link</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all auth">
+      <circle cx="444" cy="540" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="444" y="543.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">12</text>
+      
+        <rect x="457" y="530.5" width="108" height="19" rx="3" fill="#ffffff" fill-opacity="0.96" stroke="#d4d4d8" stroke-width="0.9"/>
+        <text x="511" y="543.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.5" font-weight="700" fill="#111111">neon_auth + RLS</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all chat analytics">
+      <circle cx="952" cy="698" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="952" y="701.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">13</text>
+      
+        <rect x="930" y="671" width="44" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="952" y="682" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">JSONB</text>
+      
+    </g>
+  
+  
+    <g class="arch-edge-badge" data-scopes="all analytics">
+      <circle cx="323" cy="698" r="10.2" fill="#111111" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="323" y="701.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9" font-weight="800" fill="#ffffff">14</text>
+      
+        <rect x="295" y="671" width="56" height="15.5" rx="3" fill="#ffffff" fill-opacity="0.96"/>
+        <text x="323" y="682" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="9.3" font-weight="700" fill="#111111">Live SQL</text>
+      
+    </g>
+  
+</svg>
+  </div>
+
+  
+  <div class="footer-grid">
+    <div class="ref-box">
+      <h3>Process Flow &amp; Privacy Boundaries</h3>
+      <ul class="ref-list">
+        <li><span class="cite">1→5</span><strong>Grounded Chat:</strong> Session-scoped turns load the last 5 messages, then run <code>tokio::join!</code> for KB fact-ID selection (1–3 IDs or strict abstention) and parallel AI sentiment.</li>
+        <li><span class="cite">6→8</span><strong>Zero-PII Resume Matching:</strong> PDF/DOCX bytes parse strictly in RAM (<code>pdftotext</code> / <code>quick-xml</code>); only skills, years &amp; degrees hit read-only Alumnx MCP, then rank deterministically in Rust.</li>
+        <li><span class="cite">9a·9b</span><strong>Split Public MCP Airgap:</strong> <strong>Exa MCP</strong> (<code>alumnx.com</code> articles) and <strong>Context.dev MCP</strong> (public role/company context) run on separate routes — zero chat text, emails, or résumé bytes ever cross out.</li>
+        <li><span class="cite">10→14</span><strong>Auth, Encryption &amp; Analytics:</strong> Optional <strong>Neon Auth</strong> (Email OTP / Magic Link follow-ups) + <strong>AES-256-GCM</strong> encrypted Neon Postgres 18 store stage tokens, nano-USD cost, and Human vs AI sentiment.</li>
+      </ul>
+    </div>
+
+    <div class="ref-box">
+      <h3>Encryption, Identity &amp; Engineering Specs</h3>
+      <ul class="ref-list">
+        <li><strong>Double Encryption &amp; RLS (Verified):</strong> TLS 1.3 (<code>VerifyFull</code>) in transit; <code>src/crypto.rs</code> <code>AES-256-GCM</code> (unique 96-bit nonce + <code>owner_hash</code> AAD) on <code>turns</code> &amp; <code>follow_ups</code> + Neon AES-256 at rest + Postgres RLS + <code>REVOKE ALL FROM PUBLIC</code>.</li>
+        <li><strong>Neon Auth Follow-Ups (Live):</strong> Managed Better Auth provisioned on <code>br-wispy-queen-br98p6oe</code> (<code>neon_auth."user"</code>, <code>src/auth.rs</code> EdDSA JWKS, Email OTP + 15m Magic Link via <code>auth@mail.myneon.app</code>) with zero-login guest fallback.</li>
+        <li><strong>Gemini API Credits Drop-In:</strong> <code>src/agent.rs :: infer_gemini()</code> activates automatically when <code>GEMINI_API_KEY</code> is set, keeping exact KB grounding, parallel sentiment, and query/thread token + USD metering intact.</li>
+        <li><strong>Verified Native Speed &amp; Tests [7]:</strong> 11/11 Rust unit tests + live Neon/Exa/CSRF/isolation checks passing; 20M-score benchmark verified Rust at <code>95 ms</code> vs Blood (<code>100 ms</code>), FTLC C++ (<code>144 ms</code>), GCC C++ (<code>145 ms</code>).</li>
+      </ul>
+    </div>
+
+    <div class="ref-box">
+      <h3>References &amp; Primary Citations</h3>
+      <ul class="ref-list">
+        <li><span class="cite">[1]</span><strong>Alumnx Official KB &amp; Company Overview:</strong> Docs <code>12lz4L7r...cd84</code> &amp; <code>1XV5_rqB...rtyk</code> — 54 curated facts, <code>#heading=</code> deep links, Dec 28/29 date discrepancy flagged.</li>
+        <li><span class="cite">[2]</span><strong>AI FDE Talent Hunt Problem Statement:</strong> Doc <code>1A3hEAn0...ykTE</code> — Scopes 1–3, MCP guide, 100-pt rubric, architecture due 2 Jan &amp; deliverables 3 Jan 2027 IST.</li>
+        <li><span class="cite">[3]</span><strong>Alumnx Jobs MCP:</strong> Streamable HTTP JSON-RPC 2.0 spec <code>2025-06-18</code> (<code>src/mcp.rs</code>), host-pinned <code>api.alumnx.com</code>, read-only <code>search_jobs_by_resume</code> &amp; <code>search_jobs_by_keyword</code>.</li>
+        <li><span class="cite">[4]</span><strong>Neon Cloud (Live):</strong> Postgres 18 (<code>scale_v3</code>, <code>0.25–2 CU</code> always-on), Managed Better Auth (<code>neon_auth</code>), &amp; AI Gateway (<code>deepseek-v4-1-flash-1214-fast</code> $0/1M + <code>openjev-qwen35-4b</code> $0.042/1M).</li>
+        <li><span class="cite">[5]</span><strong>Exa Public MCP:</strong> <code>mcp.exa.ai</code> (<code>web_search_advanced_exa</code>, <code>alumnx.com</code> pinned) — public articles only.</li>
+        <li><span class="cite">[6]</span><strong>Context.dev Public MCP:</strong> <code>mcp.context.dev/mcp</code> (OAuth 2.1 PKCE, 11 tools) — public job-market &amp; company context only.</li>
+        <li><span class="cite">[7]</span><strong>Native Scoring Benchmark:</strong> <code>bench/compare.py</code> comparing Rust, Blood, FTLC C++, and GCC C++ across 20 runs on Windows 11.</li>
+      </ul>
+    </div>
+  </div>
+
+
+  <div class="bottom-bar">
+    <div class="bottom-left">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="#181717"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+      <span>github.com/rookiepirate71-droid/alumnx-fde · Code-rendered schematic (docs/architecture/render.mjs)</span>
+    </div>
+    <span>Alumnx AI Labs · AI FDE Talent Hunt · Agent Architecture Submission (Due 2 Jan 2027 IST)</span>
+  </div>
+</div>
+</body>
+</html>

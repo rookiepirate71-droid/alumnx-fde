@@ -1,0 +1,25 @@
+namespace scorer
+
+priv fn fit(matched: u64, listed: u64, gap: u64) -> u64 {
+    if listed == 0 { return 0 }
+    let base = 100 * matched / listed
+    let penalty = std.num.min(gap * 8, 50)
+    if base > penalty { base - penalty } else { 0 }
+}
+
+test "skill coverage and seniority" {
+    assert fit(3, 4, 1) == 67
+    assert fit(1, 8, 5) == 0
+    assert fit(0, 0, 0) == 0
+}
+
+pub fn main() fails { std.sys.IoError } {
+    let total: u64 = 0
+    for i in 0..20000000 {
+        let listed: u64 = 1 + i % 17
+        total += fit((i * 29 + 7) % (listed + 1), listed, i % 9)
+    }
+    provide { std.sys.Host } {
+        std.sys.Stdio.write_out("$total\n")?
+    }
+}

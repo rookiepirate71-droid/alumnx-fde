@@ -1,0 +1,16 @@
+.codegraph/
+.neon/
+.neon
+.env*
+!.env.example
+node_modules/
+coverage/
+dist/
+artifacts/
+*.log
+*.pdf
+*.doc
+*.docx
+.DS_Store
+target/
+.blood/

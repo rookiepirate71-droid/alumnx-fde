@@ -1,0 +1,380 @@
+[
+  {
+    "id": "about",
+    "category": "About",
+    "title": "About Alumnx",
+    "heading": "h.o5xc1sn9x0dp",
+    "answer": "Alumnx AI Labs is a Hyderabad company founded by Vijender Pochampally. Its team builds applied AI products and teaches AI through live programs, hands-on workshops and training for companies."
+  },
+  {
+    "id": "why",
+    "category": "About",
+    "title": "Teaching approach",
+    "heading": "h.hrm9hhuvr9cr",
+    "answer": "Alumnx focuses on shipping working AI projects. Daily classes, assessments and support give working professionals a routine and a portfolio they can explain in interviews."
+  },
+  {
+    "id": "contact",
+    "category": "About",
+    "title": "Contact & location",
+    "heading": "h.822j0udibg20",
+    "answer": "Email support@alumnx.com or call or WhatsApp +91 99490 14298. The office is on the 5th Floor, CS Coworking Spaces, Whitefields, Kondapur, Hyderabad, Telangana 500084."
+  },
+  {
+    "id": "corporate",
+    "category": "Programs",
+    "title": "Corporate workshops",
+    "heading": "h.tk050lsyiep1",
+    "answer": "Companies can arrange generative and agentic AI workshops online or on site in Hyderabad, including custom sessions using the team’s own tools and use cases. Public workshops cover topics such as RAG, agents and MCP."
+  },
+  {
+    "id": "board",
+    "category": "Jobs",
+    "title": "Jobs board",
+    "heading": "h.tk050lsyiep1",
+    "answer": "Alumnx lists AI, data science and software roles from startups, corporates and alumni networks at alumnx.com/jobs. Recruiters can use its Post a Job flow."
+  },
+  {
+    "id": "founder",
+    "category": "About",
+    "title": "Founder & CEO",
+    "heading": "h.8wwufpt7mwjt",
+    "answer": "Vijender Pochampally founded Alumnx AI Labs in 2024. He is the CEO and lead instructor. He has a B.Tech from IIT Guwahati, an MBA from SIBM Pune and more than 20 years in technology."
+  },
+  {
+    "id": "career",
+    "category": "About",
+    "title": "Vijender’s background",
+    "heading": "h.8wwufpt7mwjt",
+    "answer": "Vijender worked at TCS, Infosys and Deloitte before leading engineering and data science at companies including BuzzBoard and HighRadius. He left a director role in 2024 and has since shipped AI products including AgriGPT."
+  },
+  {
+    "id": "teacher",
+    "category": "About",
+    "title": "Instructor",
+    "heading": "h.7gg5867uya3l",
+    "answer": "Vijender teaches the Accelerator’s weekday live classes, reviews Talent Hunt work, mentors senior professionals one-on-one and supports deserving placement candidates."
+  },
+  {
+    "id": "linkedin",
+    "category": "About",
+    "title": "Founder on LinkedIn",
+    "heading": "h.9abtn1evzi3t",
+    "answer": "Vijender’s LinkedIn profile is linkedin.com/in/vijenderp."
+  },
+  {
+    "id": "programs",
+    "category": "Programs",
+    "title": "Programs & fees",
+    "heading": "h.h5k6kv4knb7r",
+    "answer": "The six-week AI FDE Accelerator has two plans. Standard costs ₹20,060 and Placement Support costs ₹25,000, both including GST. Senior professionals can apply for one-on-one AI Mentorship at ₹1,25,000."
+  },
+  {
+    "id": "accelerator",
+    "category": "Programs",
+    "title": "AI FDE Accelerator",
+    "heading": "h.i2cgjfky2ihj",
+    "answer": "The AI FDE Accelerator runs live for six weeks, from 18 January to 26 February 2027. It’s designed for engineers with 1–8 years of experience who are comfortable programming. No prior AI experience is required."
+  },
+  {
+    "id": "fees",
+    "category": "Programs",
+    "title": "Accelerator fees",
+    "heading": "h.h5k6kv4knb7r",
+    "answer": "Standard costs ₹20,060 including GST (₹17,000 before tax). Placement Support costs ₹25,000 including GST (₹21,186 before tax). Both prices are per participant."
+  },
+  {
+    "id": "plans",
+    "category": "Programs",
+    "title": "Compare plans",
+    "heading": "h.gnl845a24rfl",
+    "answer": "Both plans include six weeks of live classes, daily assessments, interview prep, TA support, Saturday projects and a certificate. The ₹25,000 plan adds placement training, mock interviews and Vijender’s support for deserving candidates. Standard costs ₹20,060. Both include GST."
+  },
+  {
+    "id": "placement",
+    "category": "Programs",
+    "title": "Placement & referrals",
+    "heading": "h.gnl845a24rfl",
+    "answer": "Alumnx doesn’t guarantee a job. The top 10 graduates in each cohort receive a personal referral from Vijender on either plan. The Placement Support plan adds mock interviews, placement training and individual guidance for deserving candidates."
+  },
+  {
+    "id": "schedule",
+    "category": "Schedule",
+    "title": "Class timings",
+    "heading": "h.s4cngbrm225c",
+    "answer": "On weekdays, interview prep runs from 7:30–8 PM IST and Vijender teaches live from 9–10 PM IST. Saturday project sessions run from 11 AM–4 PM IST. Allow 4–5 hours per weekday including self-paced videos."
+  },
+  {
+    "id": "support",
+    "category": "Schedule",
+    "title": "TA availability",
+    "heading": "h.s4cngbrm225c",
+    "answer": "Teaching assistants are available on weekdays from 11 AM–1 PM and 5–7 PM IST for questions and debugging."
+  },
+  {
+    "id": "curriculum",
+    "category": "Programs",
+    "title": "Six-week curriculum",
+    "heading": "h.q6735tmbjgnw",
+    "answer": "Week 1 covers LLM foundations, week 2 agents and week 3 production applications. Week 4 introduces RAG, week 5 covers enterprise knowledge systems and week 6 focuses on MCP. You build a project each week."
+  },
+  {
+    "id": "tools",
+    "category": "Programs",
+    "title": "Tools & skills",
+    "heading": "h.fn5u5wwxeikx",
+    "answer": "The curriculum includes Gemini, Claude and OpenAI APIs, LangChain, LangGraph, CrewAI, Google ADK, Agno, LangSmith and Ragas. It covers deployment, security, memory, evaluation, vector databases and MCP servers."
+  },
+  {
+    "id": "capstone",
+    "category": "Projects",
+    "title": "AI Orchard Agent",
+    "heading": "h.q6735tmbjgnw",
+    "answer": "Over six Saturdays, you build a computer vision agent that plans a farm survey, finds ripe fruit and produces a harvest report. Demo day is Saturday, 27 February 2027."
+  },
+  {
+    "id": "week1",
+    "category": "Programs",
+    "title": "Week 1",
+    "heading": "h.q6735tmbjgnw",
+    "answer": "18–22 January covers the FDE role, LLM foundations, architecture, APIs and deployment. The project is an eCommerce chatbot. Saturday starts the orchard simulator."
+  },
+  {
+    "id": "week2",
+    "category": "Programs",
+    "title": "Week 2",
+    "heading": "h.q6735tmbjgnw",
+    "answer": "25–29 January covers agents, framework choices, observability and evaluation. You build a pet store WhatsApp agent and collect fruit detection images on Saturday."
+  },
+  {
+    "id": "week3",
+    "category": "Programs",
+    "title": "Week 3",
+    "heading": "h.q6735tmbjgnw",
+    "answer": "1–5 February covers memory, deployment, multi-agent apps, coding agents, spec-driven development and guardrails. Saturday’s mission planner includes human approval."
+  },
+  {
+    "id": "week4",
+    "category": "Programs",
+    "title": "Week 4",
+    "heading": "h.q6735tmbjgnw",
+    "answer": "8–12 February covers RAG, embeddings, vector databases, multimodal retrieval, chunking and persistent memory. You deploy a RAG chatbot."
+  },
+  {
+    "id": "week5",
+    "category": "Programs",
+    "title": "Week 5",
+    "heading": "h.q6735tmbjgnw",
+    "answer": "15–19 February covers RAG evaluation, observability, graph and agentic RAG, hybrid retrieval and security. You build a knowledge base and evaluate the harvest agent in simulation."
+  },
+  {
+    "id": "week6",
+    "category": "Programs",
+    "title": "Week 6",
+    "heading": "h.q6735tmbjgnw",
+    "answer": "22–26 February covers building, connecting, deploying and securing MCP servers. You make an MCP toolbox and demo the AI Orchard Agent on Saturday."
+  },
+  {
+    "id": "mentorship",
+    "category": "Programs",
+    "title": "Personalised AI Mentorship",
+    "heading": "h.6se94ta0e4ue",
+    "answer": "Vijender’s one-on-one AI Mentorship costs ₹1,25,000 per participant (₹1,05,932 plus 18% GST). Each cohort takes five senior leaders by application. It includes six months of priority support."
+  },
+  {
+    "id": "leaders",
+    "category": "Programs",
+    "title": "Mentorship eligibility",
+    "heading": "h.7xmable7ssdg",
+    "answer": "CXOs, VPs, department heads, business unit leaders and senior managers in any industry can apply. No AI or technical background is required. Sessions use business language."
+  },
+  {
+    "id": "roadmap",
+    "category": "Programs",
+    "title": "Mentorship benefits",
+    "heading": "h.cimdrifafubv",
+    "answer": "Mentorship includes one-on-one sessions with Vijender, a roadmap for using AI at your organization, introductions to business leaders and investors, career and personal brand guidance, and six months of priority WhatsApp and email support."
+  },
+  {
+    "id": "roles",
+    "category": "Careers",
+    "title": "Choosing a role",
+    "heading": "h.m8k4jwxbehdw",
+    "answer": "AI engineers build apps with existing models. ML engineers train and deploy models at scale. Data scientists use data and statistics to inform decisions. Forward Deployed Engineers build AI inside customer workflows and take responsibility for delivery."
+  },
+  {
+    "id": "fde",
+    "category": "Careers",
+    "title": "What an FDE does",
+    "heading": "h.hmq8elnyqnot",
+    "answer": "A Forward Deployed Engineer works directly with customers to understand a problem, prototype an AI solution, integrate it with their systems, evaluate it and maintain it in production. The role combines engineering and communication."
+  },
+  {
+    "id": "learn",
+    "category": "Careers",
+    "title": "Career roadmap",
+    "heading": "h.wg0t1usxg3o2",
+    "answer": "Start with a small chatbot on an LLM API. Then build retrieval over your own documents, add tools and memory, and learn evaluation, security and MCP. Deploy the project and document its design and trade-offs."
+  },
+  {
+    "id": "portfolio",
+    "category": "Careers",
+    "title": "Portfolio projects",
+    "heading": "h.uwgg4wuw8u98",
+    "answer": "Build something useful for a real user, show the full pipeline and publish a short evaluation. A live demo, clear README and evidence from test questions help hiring managers understand your choices."
+  },
+  {
+    "id": "balance",
+    "category": "Careers",
+    "title": "Learning while employed",
+    "heading": "h.f9x95rp5kae1",
+    "answer": "Alumnx suggests protecting 60–90 focused minutes a day for independent learning, shipping one project at a time and automating a small work task. The live Accelerator itself requires a larger time commitment."
+  },
+  {
+    "id": "interview",
+    "category": "Careers",
+    "title": "Interview preparation",
+    "heading": "h.thw848osqzlb",
+    "answer": "Practise explaining model choices, chunk sizes, evaluation and failures. Review LLMs, retrieval versus fine-tuning and agent failure modes. Discuss latency, cost, security and monitoring in mock interviews."
+  },
+  {
+    "id": "mistakes",
+    "category": "Careers",
+    "title": "Common mistakes",
+    "heading": "h.o9ezvxl96cs0",
+    "answer": "Avoid jumping between tutorials and frameworks. Finish a project, evaluate more than a few examples, and address prompt injection and data leakage. Use RAG to add knowledge and fine-tuning to change behaviour."
+  },
+  {
+    "id": "freshers",
+    "category": "Careers",
+    "title": "Students & freshers",
+    "heading": "h.z8wgx3w3o01r",
+    "answer": "Focus on programming and fundamentals, one or two deployed projects and a visible GitHub portfolio. Internships and open-source work count. The Accelerator specifies 1–8 years of experience."
+  },
+  {
+    "id": "experienced",
+    "category": "Careers",
+    "title": "Experienced engineers",
+    "heading": "h.z8wgx3w3o01r",
+    "answer": "Engineers with 1–3 years can build on their existing stack and target AI engineer or associate FDE roles. At 4–8+ years, add LLM systems, RAG, evaluation and MCP to your experience for FDE, solutions or AI lead roles."
+  },
+  {
+    "id": "projects",
+    "category": "Projects",
+    "title": "Applied AI projects",
+    "heading": "h.o5zplid9twnx",
+    "answer": "The team’s projects include a veterinary WhatsApp assistant, research Q&A over PDFs, rule-based stock backtesting, factory capacitor inspection and a solar-powered farm drone."
+  },
+  {
+    "id": "vet",
+    "category": "Projects",
+    "title": "Veterinary clinic assistant",
+    "heading": "h.d5uy12xertu",
+    "answer": "The pet clinic’s WhatsApp assistant answers questions, accepts photos, schedules appointments and hands conversations to a person when needed."
+  },
+  {
+    "id": "papers",
+    "category": "Projects",
+    "title": "Research Q&A",
+    "heading": "h.nocjgu30z6ip",
+    "answer": "The research system ingests hundreds of PDFs, splits them into passages and uses embeddings and a vector database to retrieve evidence for answers. The team evaluates retrieval quality and faithfulness."
+  },
+  {
+    "id": "stocks",
+    "category": "Projects",
+    "title": "Stock screening",
+    "heading": "h.wfn13qb94kcy",
+    "answer": "This educational project screens stocks with predefined rules, then uses Python to backtest historical performance including costs."
+  },
+  {
+    "id": "factory",
+    "category": "Projects",
+    "title": "Factory vision",
+    "heading": "h.siqos0nfb3q6",
+    "answer": "A camera and vision software verify capacitor labels and count units as they move along a conveyor belt, helping catch labelling errors before packing."
+  },
+  {
+    "id": "farm",
+    "category": "Projects",
+    "title": "Farm drone",
+    "heading": "h.n9908cwk9xto",
+    "answer": "A drone surveys fields and uses computer vision to detect crops and estimate yield. The team is developing autonomous flight and solar power. The Accelerator capstone uses a smaller version of the idea."
+  },
+  {
+    "id": "alumni",
+    "category": "Outcomes",
+    "title": "Graduate stories",
+    "heading": "h.6eq7hvn8f4nt",
+    "answer": "Deepanshu Sonwane became an AI Engineer at DataBeat. Sravan Kumar Potharaju joined SuperPe as an SDE 1. Sai Santhosh Mandava joined EPAM as an SDE, and Sowjanya moved into a GenAI Architect role. These are individual outcomes."
+  },
+  {
+    "id": "tradl",
+    "category": "Outcomes",
+    "title": "Tradl & alumni outcomes",
+    "heading": "h.6eq7hvn8f4nt",
+    "answer": "Naveen Hemanth reported a frontend role at Tradl AI at 7.2 LPA while still studying engineering. Vamsi Vardhan joined Tradl as a Full Stack AI Engineer. These examples don’t establish a typical salary."
+  },
+  {
+    "id": "other_alumni",
+    "category": "Outcomes",
+    "title": "More alumni stories",
+    "heading": "h.6eq7hvn8f4nt",
+    "answer": "Vishal Pund joined Pi-Labs as an AI Engineer, Ramu Nukavarapu joined GlobalData as a Python Developer, and Saathvik Sheerla qualified GATE and received CSE opportunities at IIT Hyderabad and IIT Madras."
+  },
+  {
+    "id": "hunt",
+    "category": "Talent hunt",
+    "title": "FDE Talent Hunt",
+    "heading": "h.oszqe1hno9u5",
+    "answer": "The FDE Talent Hunt is a free individual challenge to build one working AI agent. The deadline is 3 January 2027 at 11:59:59 PM IST. Registration information is at alumnx.com/fde-talent-hunt."
+  },
+  {
+    "id": "prizes",
+    "category": "Talent hunt",
+    "title": "Prizes",
+    "heading": "h.p3ozohdjwlvx",
+    "answer": "The top two win paid two-month FDE internships at Alumnx AI Labs. Ranks 3–5 receive personal referrals from Vijender. The top 10 get interview calls and every participant receives a certificate."
+  },
+  {
+    "id": "enter",
+    "category": "Talent hunt",
+    "title": "Entering the hunt",
+    "heading": "h.sz702dhpunsd",
+    "answer": "Register, join the official WhatsApp community and submit an architecture and approach for consideration for API credits. Submit the deliverables before the deadline. Feedback arrives by email."
+  },
+  {
+    "id": "deliver",
+    "category": "Talent hunt",
+    "title": "What to submit",
+    "heading": "h.7uy8lsojc61j",
+    "answer": "Submit a GitHub repository the judges can access, a deployed application they can test and a 2–3 minute explanation video that anyone with the link can view. The architecture goes in a separate form."
+  },
+  {
+    "id": "hunt_support",
+    "category": "Talent hunt",
+    "title": "Hunt support",
+    "heading": "h.s1k32vt6unxx",
+    "answer": "Vijender holds daily check-ins, offers FDE career guidance and reviews work live. Participants can ask questions in the WhatsApp group."
+  },
+  {
+    "id": "dates",
+    "category": "Talent hunt",
+    "title": "Hunt date discrepancy",
+    "heading": "h.oszqe1hno9u5",
+    "answer": "Two official documents differ. The knowledge base lists a 28 December launch and results by 6 January. The participant guide lists 29 December 2026 at 11 AM IST and 7 January 2027 for results. Both give 3 January at 11:59:59 PM IST as the deadline."
+  },
+  {
+    "id": "architecture",
+    "title": "Architecture deadline",
+    "category": "Talent hunt",
+    "heading": "guide",
+    "answer": "The participant guide asks for a flowchart showing the agent, its tools and process by 2 January 2027. Eligible submissions receive Gemini API credits."
+  },
+  {
+    "id": "hunt_hours",
+    "title": "Live review sessions",
+    "category": "Talent hunt",
+    "heading": "guide",
+    "answer": "The participant guide lists daily live sessions with Vijender from 8:30 to 9 PM IST. The meeting link is shared in the WhatsApp group."
+  }
+]
