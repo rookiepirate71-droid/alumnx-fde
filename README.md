@@ -88,17 +88,23 @@ docker run --rm -p 4318:4318 --env-file .env -e LISTEN_ADDR=0.0.0.0:4318 alumnx-
 
 ```text
 src/
-  main.rs       Axum HTTP server, CSRF/CSP guard, RLS transactions, routes
-  agent.rs      Grounded 54-fact KB selector, Neon AI Gateway, Gemini drop-in, parallel sentiment
-  auth.rs       Neon Auth (Managed Better Auth) EdDSA JWKS verifier & Magic Link client
+  main.rs       Axum HTTP server, CSRF/CSP guard, RLS transactions, SSE live monitor, routes
+  agent.rs      Grounded 54-fact KB selector, Free DeepSeek V4.1 Flash ($0/1M) + Kimi/local fallbacks + BYOK Gemini
+  auth.rs       Neon Auth (Managed Better Auth) EdDSA JWKS verifier, Magic Link & Email/Password flows
   crypto.rs     AES-256-GCM field vault (96-bit nonce + owner_hash AAD) & SHA-256 helpers
+  keys.rs       Dedicated encrypted user_api_keys table manager (BYOK AES-256-GCM + masked hints)
+  ratelimit.rs  Sliding-window 20 RPM + 400,000-token budget limiter with X-RateLimit / X-TokenBudget headers
+  monitor.rs    Live API telemetry ring buffer + session-isolated SSE broadcast (/api/monitor/stream)
   jobs.rs       Read-only Alumnx MCP job parser, fit ranking, Exa articles, Context.dev market context
-  mcp.rs        Streamable HTTP MCP 2025-06-18 client (Alumnx Jobs, Exa, Context.dev)
+  mcp.rs        Streamable HTTP MCP 2025-06-18 client + live MCP Library handshake/tools prober
   rank.rs       Deterministic native Rust fit scorer
   resume.rs     In-memory zero-PII PDF (pdftotext) & DOCX (quick-xml) extractor
-web/            WhatsApp-style SPA, Scope 3 Analytics Dashboard, Neon Auth modal
+studio/
+  blender_emblem.py     Headless Blender 5.3 Cycles 3D Alumnx prism renderer
+  alumnx_beacon.blood   Bloodshot Studio native OpenPBR 3D beacon renderer
+web/            Studio-grade SPA (Alumnx host palette, Dedicated Auth Card, Analytics, Live Monitor, MCP Library, API Vault)
 docs/           Interactive zoomable architecture explorer & 5760x3870 PNG schematic
 bench/          20M-score native benchmark (Rust vs Blood vs FTLC C++ vs GCC C++)
 knowledge.json  54 curated Alumnx Knowledge Base facts with Google Doc heading anchors
-schema.sql      Neon Postgres 18 encrypted turns + follow_ups + Row-Level Security DDL
+schema.sql      Neon Postgres 18 encrypted turns, follow_ups, user_api_keys, api_events + RLS DDL
 ```

@@ -6,10 +6,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub const CHAT: &str = "deepseek-v4-1-flash-1214-fast";
-pub const DECIDER: &str = "openjev-qwen35-4b";
-const KB: &str = "https://docs.google.com/document/d/12lz4L7rbOod86ouZ_ir5pd_uwySbnuw6uUKwNaZcd84/edit";
-const GUIDE: &str = "https://docs.google.com/document/d/1A3hEAn0YzPu7wB-AS7Zqxe4izVH5P_uM_ogwtZ5ykTE/edit";
+/// Living AI agent runs exclusively on Neon's FREE DeepSeek variant ($0.00/1M in & out, ~400k output class)
+/// with automatic fallback to Neon's FREE Kimi K3.1 Pro Fast ($0.00/1M) and local deterministic fallback.
+pub const CHAT_FREE_PRIMARY: &str = "deepseek-v4-1-flash-1214-fast";
+pub const CHAT_FREE_FALLBACK: &str = "kimi-k3-1-pro-fast";
+const KB: &str =
+    "https://docs.google.com/document/d/12lz4L7rbOod86ouZ_ir5pd_uwySbnuw6uUKwNaZcd84/edit";
+const GUIDE: &str =
+    "https://docs.google.com/document/d/1A3hEAn0YzPu7wB-AS7Zqxe4izVH5P_uM_ogwtZ5ykTE/edit";
 const UNKNOWN: &str = "I couldn’t find that in the Alumnx knowledge base. You can check with the team at support@alumnx.com.";
 
 #[derive(Deserialize)]
@@ -34,6 +38,9 @@ static GUIDE_PROMPT: LazyLock<String> = LazyLock::new(|| {
     prompt
 });
 
+const SENTIMENT_PROMPT: &str = r#"Classify the user's sentiment from the JSON conversation state. Prioritize the latest user message. A normal factual question without emotional signal is "neutral". Return JSON only: {"sentiment":"happy"|"neutral"|"unhappy"}."#;
+
+/// Verifies at startup that both Living Agent free models on Neon AI Gateway remain $0.00/1M input & output.
 pub async fn check_rates(client: &reqwest::Client) -> bool {
     let response = client
         .get("https://neon.com/models.json")
@@ -45,52 +52,67 @@ pub async fn check_rates(client: &reqwest::Client) -> bool {
         return false;
     };
     let models = &catalog["neon"]["models"];
-    models[CHAT]["cost"]["input"].as_f64() == Some(0.0)
-        && models[CHAT]["cost"]["output"].as_f64() == Some(0.0)
-        && models[DECIDER]["cost"]["input"].as_f64() == Some(0.042)
+    let deepseek_free = models[CHAT_FREE_PRIMARY]["cost"]["input"].as_f64() == Some(0.0)
+        && models[CHAT_FREE_PRIMARY]["cost"]["output"].as_f64() == Some(0.0);
+    let kimi_free = models[CHAT_FREE_FALLBACK]["cost"]["input"].as_f64() == Some(0.0)
+        && models[CHAT_FREE_FALLBACK]["cost"]["output"].as_f64() == Some(0.0);
+    deepseek_free && kimi_free
 }
 
-async fn infer(app: &App, path: &str, body: Value) -> (Value, Value) {
+async fn call_neon_chat(
+    app: &App,
+    model: &str,
+    stage_name: &str,
+    system_prompt: &str,
+    user_payload: &str,
+    max_tokens: u64,
+    fallback_used: bool,
+) -> Option<(String, Value)> {
     let start = Instant::now();
-    let model = &body["model"];
-    let classify = model == DECIDER;
-    let result = app
+    let body = json!({
+        "model": model,
+        "max_tokens": max_tokens,
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_payload}
+        ]
+    });
+    let resp = app
         .http
-        .post(format!("{}{}", app.gateway, path))
+        .post(format!("{}/v1/chat/completions", app.gateway))
         .bearer_auth(&app.token)
         .json(&body)
         .send()
-        .await;
-    let data = match result {
-        Ok(r) if r.status().is_success() => r.json::<Value>().await.unwrap_or_default(),
-        Ok(r) => {
-            eprintln!("Gateway {model}: HTTP {}", r.status());
-            Value::Null
-        }
-        Err(_) => {
-            eprintln!("Gateway {model} unavailable");
-            Value::Null
-        }
-    };
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        eprintln!("Neon Gateway {model} HTTP {}", resp.status());
+        return None;
+    }
+    let data = resp.json::<Value>().await.ok()?;
+    let text = data["choices"][0]["message"]["content"]
+        .as_str()?
+        .trim()
+        .to_string();
     let usage = &data["usage"];
-    let input = usage[if classify { "input_tokens" } else { "prompt_tokens" }].as_u64();
-    let output = usage[if classify { "output_tokens" } else { "completion_tokens" }].as_u64();
+    let input = usage["prompt_tokens"].as_u64().unwrap_or(0);
+    let output = usage["completion_tokens"].as_u64().unwrap_or(0);
     let stage = json!({
-        "stage": if classify { "Sentiment" } else { "Answer selection" },
-        "provider": "neon-ai-gateway",
+        "stage": stage_name,
+        "provider": "neon-ai-gateway-free",
         "model": model,
+        "fallback_used": fallback_used,
         "input": input,
         "output": output,
         "ms": start.elapsed().as_millis(),
-        "nano_usd": input.map(|n| if classify { n * 42 } else { 0 })
+        "nano_usd": 0
     });
-    (data, stage)
+    Some((text, stage))
 }
 
-/// Optional drop-in Gemini API provider activated automatically when GEMINI_API_KEY is supplied
-/// (e.g., after receiving Alumnx Gemini API credits). Keeps exact token & nano-USD metering.
-async fn infer_gemini(app: &App, state: &Value) -> Option<(String, Value)> {
-    let key = app.gemini_key.as_deref()?;
+/// Optional BYOK / Gemini credit provider — uses user's encrypted key from user_api_keys (or server GEMINI_API_KEY).
+async fn call_gemini(app: &App, api_key: &str, state: &Value) -> Option<(String, Value)> {
     let model = app.gemini_model.as_str();
     let start = Instant::now();
     let url = format!(
@@ -99,12 +121,16 @@ async fn infer_gemini(app: &App, state: &Value) -> Option<(String, Value)> {
     let body = json!({
         "systemInstruction": { "parts": [{ "text": &*GUIDE_PROMPT }] },
         "contents": [{ "role": "user", "parts": [{ "text": state.to_string() }] }],
-        "generationConfig": { "temperature": 0, "maxOutputTokens": 640, "responseMimeType": "application/json" }
+        "generationConfig": {
+            "temperature": 0,
+            "maxOutputTokens": 640,
+            "responseMimeType": "application/json"
+        }
     });
     let resp = app
         .http
         .post(&url)
-        .header("x-goog-api-key", key)
+        .header("x-goog-api-key", api_key)
         .json(&body)
         .send()
         .await
@@ -115,20 +141,19 @@ async fn infer_gemini(app: &App, state: &Value) -> Option<(String, Value)> {
     }
     let data = resp.json::<Value>().await.ok()?;
     let text = data["candidates"][0]["content"]["parts"][0]["text"]
-        .as_str()
-        .unwrap_or("")
+        .as_str()?
         .trim()
         .to_string();
-    let input = data["usageMetadata"]["promptTokenCount"].as_u64();
-    let output = data["usageMetadata"]["candidatesTokenCount"].as_u64();
-    let nano_usd = match (input, output) {
-        (Some(i), Some(o)) => Some(i * 300 + o * 2500),
-        _ => None,
-    };
+    let input = data["usageMetadata"]["promptTokenCount"].as_u64().unwrap_or(0);
+    let output = data["usageMetadata"]["candidatesTokenCount"]
+        .as_u64()
+        .unwrap_or(0);
+    let nano_usd = input * 300 + output * 2500;
     let stage = json!({
         "stage": "Answer selection",
-        "provider": "gemini-api",
+        "provider": "gemini-byok",
         "model": model,
+        "fallback_used": false,
         "input": input,
         "output": output,
         "ms": start.elapsed().as_millis(),
@@ -137,32 +162,119 @@ async fn infer_gemini(app: &App, state: &Value) -> Option<(String, Value)> {
     Some((text, stage))
 }
 
+fn clean_json(raw_text: &str) -> &str {
+    raw_text
+        .trim()
+        .trim_start_matches("```json")
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim()
+}
+
+/// Deterministic zero-downtime local sentiment fallback if all upstream models fail.
+fn local_sentiment_fallback(question: &str) -> String {
+    let low = question.to_lowercase();
+    if ["thanks", "thank you", "awesome", "great", "helpful", "love", "perfect", "nice"]
+        .iter()
+        .any(|w| low.contains(w))
+    {
+        return "happy".into();
+    }
+    if ["bad", "broken", "useless", "frustrated", "angry", "terrible", "wrong", "hate", "annoying"]
+        .iter()
+        .any(|w| low.contains(w))
+    {
+        return "unhappy".into();
+    }
+    "neutral".into()
+}
+
+/// Deterministic zero-downtime lexical KB fallback if all upstream LLMs time out.
+fn local_kb_fallback(question: &str) -> Reply {
+    let q_words: std::collections::HashSet<String> = question
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() >= 3)
+        .map(str::to_owned)
+        .collect();
+    if q_words.is_empty() {
+        return Reply::new("Unanswered", UNKNOWN);
+    }
+    let mut scored: Vec<(usize, &Fact)> = FACTS
+        .iter()
+        .map(|f| {
+            let hay = format!("{} {} {}", f.id, f.title, f.answer).to_lowercase();
+            let hits = q_words.iter().filter(|w| hay.contains(w.as_str())).count();
+            (hits, f)
+        })
+        .filter(|(hits, _)| *hits >= 2)
+        .collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0));
+    let ids: Vec<Value> = scored
+        .into_iter()
+        .take(2)
+        .map(|(_, f)| json!(f.id))
+        .collect();
+    if ids.is_empty() {
+        Reply::new("Unanswered", UNKNOWN)
+    } else {
+        grounded(&Value::Array(ids))
+    }
+}
+
+/// AI Sentiment runs on the FREE DeepSeek V4.1 Flash variant ($0/1M) with Kimi Free + Local fallback.
 pub async fn sentiment(app: &App, state: &Value) -> (Option<String>, Value) {
-    let (data, stage) = infer(
+    let payload = state.to_string();
+    let res = if let Some(ok) = call_neon_chat(
         app,
-        "/typesafe/v1/systemone",
+        CHAT_FREE_PRIMARY,
+        "Sentiment",
+        SENTIMENT_PROMPT,
+        &payload,
+        64,
+        false,
+    )
+    .await
+    {
+        Some(ok)
+    } else {
+        call_neon_chat(
+            app,
+            CHAT_FREE_FALLBACK,
+            "Sentiment",
+            SENTIMENT_PROMPT,
+            &payload,
+            64,
+            true,
+        )
+        .await
+    };
+
+    if let Some((text, stage)) = res {
+        let parsed = serde_json::from_str::<Value>(clean_json(&text)).ok();
+        let mood = parsed
+            .as_ref()
+            .and_then(|v| v["sentiment"].as_str())
+            .filter(|m| matches!(*m, "happy" | "neutral" | "unhappy"))
+            .map(str::to_owned)
+            .unwrap_or_else(|| local_sentiment_fallback(state["latest"].as_str().unwrap_or("")));
+        return (Some(mood), stage);
+    }
+
+    let fallback_mood = local_sentiment_fallback(state["latest"].as_str().unwrap_or(""));
+    (
+        Some(fallback_mood),
         json!({
-            "model": DECIDER,
-            "state": state,
-            "questions": {
-                "sentiment": {
-                    "type": "choice",
-                    "instructions": "How does the user seem to feel about this conversation? Prioritize the latest user message. A normal question without an emotional signal is neutral.",
-                    "criteria": {
-                        "happy": "Satisfied or grateful",
-                        "neutral": "Neutral, factual or unclear",
-                        "unhappy": "Dissatisfied, confused or frustrated"
-                    }
-                }
-            }
+            "stage": "Sentiment",
+            "provider": "local-fallback",
+            "model": "lexicon-v1",
+            "fallback_used": true,
+            "input": 0,
+            "output": 0,
+            "ms": 0,
+            "nano_usd": 0
         }),
     )
-    .await;
-    let mood = data["answers"]["sentiment"]["choice"]
-        .as_str()
-        .filter(|m| matches!(*m, "happy" | "neutral" | "unhappy"))
-        .map(str::to_owned);
-    (mood, stage)
 }
 
 fn grounded(ids: &Value) -> Reply {
@@ -198,38 +310,75 @@ fn grounded(ids: &Value) -> Reply {
     r
 }
 
-pub async fn answer(app: &App, state: &Value) -> (Reply, Value) {
-    let (raw_text, stage) = if let Some(gem) = infer_gemini(app, state).await {
-        gem
+pub async fn answer(
+    app: &App,
+    state: &Value,
+    user_gemini_key: Option<&str>,
+    user_jobs_mcp: Option<&str>,
+    user_context_key: Option<&str>,
+) -> (Reply, Value) {
+    let payload = state.to_string();
+
+    // Priority chain: (1) Optional BYOK/Server Gemini key -> (2) FREE DeepSeek V4.1 Flash -> (3) FREE Kimi K3.1 Pro Fast -> (4) Local lexical fallback
+    let gemini_opt = user_gemini_key.or(app.gemini_key.as_deref());
+    let chosen = if let Some(gkey) = gemini_opt {
+        if let Some(ok) = call_gemini(app, gkey, state).await {
+            Some(ok)
+        } else {
+            call_neon_chat(
+                app,
+                CHAT_FREE_PRIMARY,
+                "Answer selection",
+                &GUIDE_PROMPT,
+                &payload,
+                640,
+                true,
+            )
+            .await
+        }
+    } else if let Some(ok) = call_neon_chat(
+        app,
+        CHAT_FREE_PRIMARY,
+        "Answer selection",
+        &GUIDE_PROMPT,
+        &payload,
+        640,
+        false,
+    )
+    .await
+    {
+        Some(ok)
     } else {
-        let (data, stage) = infer(
+        call_neon_chat(
             app,
-            "/v1/chat/completions",
-            json!({
-                "model": CHAT,
-                "max_tokens": 640,
-                "temperature": 0,
-                "messages": [
-                    {"role": "system", "content": &*GUIDE_PROMPT},
-                    {"role": "user", "content": state.to_string()}
-                ]
-            }),
+            CHAT_FREE_FALLBACK,
+            "Answer selection",
+            &GUIDE_PROMPT,
+            &payload,
+            640,
+            true,
         )
-        .await;
-        let t = data["choices"][0]["message"]["content"]
-            .as_str()
-            .unwrap_or("")
-            .trim()
-            .to_string();
-        (t, stage)
+        .await
     };
 
-    let raw = raw_text
-        .trim_start_matches("```json")
-        .trim_start_matches("```")
-        .trim_end_matches("```")
-        .trim();
+    let Some((raw_text, stage)) = chosen else {
+        let fallback_reply = local_kb_fallback(state["latest"].as_str().unwrap_or(""));
+        return (
+            fallback_reply,
+            json!({
+                "stage": "Answer selection",
+                "provider": "local-fallback",
+                "model": "lexical-kb-v1",
+                "fallback_used": true,
+                "input": 0,
+                "output": 0,
+                "ms": 0,
+                "nano_usd": 0
+            }),
+        );
+    };
 
+    let raw = clean_json(&raw_text);
     let result = match serde_json::from_str::<Value>(raw) {
         Ok(v) if v["greeting"] == true => Reply::new(
             "Conversation",
@@ -238,7 +387,7 @@ pub async fn answer(app: &App, state: &Value) -> (Reply, Value) {
         Ok(v) if v["articles"] == true => crate::jobs::articles(app).await,
         Ok(v) if v["market"].is_string() => {
             let topic = v["market"].as_str().unwrap_or("").trim();
-            crate::jobs::market_context(app, topic).await
+            crate::jobs::market_context(app, topic, user_context_key).await
         }
         Ok(v) if v["jobs"].is_string() => {
             let role = v["jobs"].as_str().unwrap_or("").trim();
@@ -248,14 +397,11 @@ pub async fn answer(app: &App, state: &Value) -> (Reply, Value) {
                     "Which role or skill should I search for? You can also attach a PDF or Word résumé.",
                 )
             } else {
-                crate::jobs::search(app, role, None).await
+                crate::jobs::search(app, role, None, user_jobs_mcp).await
             }
         }
         Ok(v) if v["ids"].is_array() => grounded(&v["ids"]),
-        _ => Reply::new(
-            "Unavailable",
-            "I couldn’t reach a reliable answer from the AI gateway. Please try again.",
-        ),
+        _ => local_kb_fallback(state["latest"].as_str().unwrap_or("")),
     };
     (result, stage)
 }
@@ -263,6 +409,7 @@ pub async fn answer(app: &App, state: &Value) -> (Reply, Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn only_curated_facts_can_be_rendered() {
         let ids: std::collections::HashSet<_> = FACTS.iter().map(|f| &f.id).collect();
@@ -273,5 +420,14 @@ mod tests {
         assert_eq!(r.links.len(), 1);
         assert!(r.text.contains("₹20,060") && r.text.contains("₹25,000"));
         assert_eq!(grounded(&json!(["dates"])).links.len(), 2);
+    }
+
+    #[test]
+    fn local_fallbacks_work_deterministically() {
+        assert_eq!(local_sentiment_fallback("Thanks, super helpful!"), "happy");
+        assert_eq!(local_sentiment_fallback("This is broken and wrong"), "unhappy");
+        assert_eq!(local_sentiment_fallback("What is the class schedule?"), "neutral");
+        let fb = local_kb_fallback("What are the Accelerator fees and plans?");
+        assert_ne!(fb.category, "Unanswered");
     }
 }

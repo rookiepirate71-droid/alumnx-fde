@@ -76,7 +76,6 @@ impl NeonAuth {
         parsed
     }
 
-    /// Verifies an EdDSA (Ed25519) JWT issued by Neon Auth against the branch JWKS.
     pub async fn verify_jwt(&self, http: &Client, token: &str) -> Option<AuthUser> {
         let parts: Vec<&str> = token.split('.').collect();
         if parts.len() != 3 {
@@ -91,14 +90,12 @@ impl NeonAuth {
         let sig = Signature::from_slice(&sig_bytes).ok()?;
         let signing_input = format!("{}.{}", parts[0], parts[1]);
 
-        // Verify expiration
         let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
         if let Some(exp) = claims["exp"].as_u64() {
             if exp <= now {
                 return None;
             }
         }
-        // Verify issuer matches Neon Auth base origin when configured
         if let (Some(iss), Some(base)) = (claims["iss"].as_str(), self.base_url.as_deref()) {
             let base_origin = base.split("/neondb").next().unwrap_or(base);
             if !iss.starts_with(base_origin) {
@@ -109,17 +106,20 @@ impl NeonAuth {
         let kid = header["kid"].as_str();
         let keys = self.load_keys(http).await;
         let verified = keys.iter().any(|(k, vk)| {
-            (kid.is_none() || k.as_deref() == kid) && vk.verify(signing_input.as_bytes(), &sig).is_ok()
+            (kid.is_none() || k.as_deref() == kid)
+                && vk.verify(signing_input.as_bytes(), &sig).is_ok()
         });
         if !verified {
             return None;
         }
         let sub = claims["sub"].as_str()?.to_string();
         let email = claims["email"].as_str().map(str::to_owned);
-        Some(AuthUser { user_id: sub, email })
+        Some(AuthUser {
+            user_id: sub,
+            email,
+        })
     }
 
-    /// Triggers a Neon Auth 15-minute Magic Link email via Managed Better Auth (auth@mail.myneon.app).
     pub async fn send_magic_link(
         &self,
         http: &Client,
@@ -133,10 +133,7 @@ impl NeonAuth {
         let resp = http
             .post(&url)
             .header("origin", callback_url)
-            .json(&json!({
-                "email": email,
-                "callbackURL": callback_url
-            }))
+            .json(&json!({ "email": email, "callbackURL": callback_url }))
             .timeout(Duration::from_secs(10))
             .send()
             .await
@@ -146,7 +143,52 @@ impl NeonAuth {
         } else {
             let status = resp.status();
             let detail = resp.text().await.unwrap_or_default();
-            Err(format!("Neon Auth returned HTTP {status}: {}", detail.chars().take(160).collect::<String>()))
+            Err(format!(
+                "Neon Auth returned HTTP {status}: {}",
+                detail.chars().take(160).collect::<String>()
+            ))
+        }
+    }
+
+    pub async fn email_password_call(
+        &self,
+        http: &Client,
+        signup: bool,
+        email: &str,
+        password: &str,
+        name: Option<&str>,
+        origin: &str,
+    ) -> Result<Value, String> {
+        let Some(base) = self.base_url.as_deref() else {
+            return Err("Neon Auth is not configured on this server.".into());
+        };
+        let path = if signup {
+            "/sign-up/email"
+        } else {
+            "/sign-in/email"
+        };
+        let mut payload = json!({ "email": email, "password": password });
+        if signup {
+            payload["name"] = json!(name.unwrap_or("Alumnx Candidate"));
+        }
+        let resp = http
+            .post(format!("{base}{path}"))
+            .header("origin", origin)
+            .json(&payload)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .map_err(|_| "Could not reach Neon Auth endpoint.".to_string())?;
+        let status = resp.status();
+        let data = resp.json::<Value>().await.unwrap_or_default();
+        if status.is_success() {
+            Ok(data)
+        } else {
+            let msg = data["message"]
+                .as_str()
+                .or_else(|| data["error"].as_str())
+                .unwrap_or("Authentication rejected.");
+            Err(format!("{msg} (HTTP {})", status.as_u16()))
         }
     }
 }
@@ -161,7 +203,8 @@ mod tests {
         let signing = SigningKey::from_bytes(&[7u8; 32]);
         let verifying = signing.verifying_key();
         let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"EdDSA","kid":"k1"}"#);
-        let payload = URL_SAFE_NO_PAD.encode(br#"{"sub":"user_123","email":"a@example.com","exp":4102444800}"#);
+        let payload = URL_SAFE_NO_PAD
+            .encode(br#"{"sub":"user_123","email":"a@example.com","exp":4102444800}"#);
         let msg = format!("{header}.{payload}");
         let sig = signing.sign(msg.as_bytes());
         assert!(verifying.verify(msg.as_bytes(), &sig).is_ok());

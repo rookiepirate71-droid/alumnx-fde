@@ -131,14 +131,14 @@
     <rect x="45" y="225" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
     <svg x="50" y="230" width="18" height="18" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
   
-      <text x="81" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">WhatsApp-Style Web UI</text>
-      <text x="81" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Multi-Turn Chat &amp; Resume Drop</text>
+      <text x="81" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Alumnx Studio Web UI</text>
+      <text x="81" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Chat · MCP Lib · BYOK Vault</text>
       <line x1="44" y1="261" x2="270" y2="261" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="46" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Persistent thread sidebar</text><text x="46" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• KB #heading= &amp; job links</text><text x="46" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Rating: Happy/Neutral/Unhappy</text>
+      <text x="46" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Grounded chat + 3D Studio UI</text><text x="46" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Dedicated Neon Auth card</text><text x="46" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Key Vault + MCP Probe UI</text>
       
       <line x1="32" y1="359" x2="282" y2="359" stroke="#e4e4e7" stroke-width="1"/>
       <path d="M 32 359 H 282 V 378 Q 282 384 276 384 H 38 Q 32 384 32 378 Z" fill="#f4f4f5"/>
-      <text x="45" y="375.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">web/index.html · web/app.js</text>
+      <text x="45" y="375.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">web/* · Blender 5.3 + Bloodshot</text>
     
       <rect class="node-ring" x="32" y="214" width="250" height="170" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
     </g>
@@ -157,7 +157,7 @@
       <text x="114" y="453" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Neon Auth [4]</text>
       <text x="114" y="468" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Managed Better Auth · Live</text>
       <line x1="44" y1="477" x2="270" y2="477" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="46" y="495" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Email OTP &amp; 15m Magic Link</text><text x="46" y="513.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Encrypted follow-ups &amp; sync</text>
+      <text x="46" y="495" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Magic Link &amp; Email/Password</text><text x="46" y="513.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Encrypted follow-ups &amp; sync</text>
       
       <line x1="32" y1="537" x2="282" y2="537" stroke="#e4e4e7" stroke-width="1"/>
       <path d="M 32 537 H 282 V 556 Q 282 562 276 562 H 38 Q 32 562 32 556 Z" fill="#f4f4f5"/>
@@ -174,14 +174,14 @@
     <rect x="45" y="623" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
     <svg x="50" y="628" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="20" x2="21" y2="20" stroke="#111111"/><rect x="5" y="11" width="3.5" height="9" rx="0.8" fill="#2563EB" stroke="none"/><rect x="10.25" y="6" width="3.5" height="14" rx="0.8" fill="#16A34A" stroke="none"/><rect x="15.5" y="9" width="3.5" height="11" rx="0.8" fill="#111111" stroke="none"/></svg>
   
-      <text x="81" y="635" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Analytics Dashboard</text>
-      <text x="81" y="650" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Live Telemetry &amp; Feedback</text>
+      <text x="81" y="635" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Analytics &amp; Live Monitor</text>
+      <text x="81" y="650" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">SSE Stream + Cost + Feedback</text>
       <line x1="44" y1="659" x2="270" y2="659" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="46" y="677" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Human vs AI Sentiment split</text><text x="46" y="695.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Categories &amp; response latency</text><text x="46" y="714" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Query + thread tokens &amp; USD</text>
+      <text x="46" y="677" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Human vs AI Sentiment split</text><text x="46" y="695.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Live SSE (/api/monitor/stream)</text><text x="46" y="714" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• 400k tok guard &amp; USD meter</text>
       
       <line x1="32" y1="761" x2="282" y2="761" stroke="#e4e4e7" stroke-width="1"/>
       <path d="M 32 761 H 282 V 780 Q 282 786 276 786 H 38 Q 32 786 32 780 Z" fill="#f4f4f5"/>
-      <text x="45" y="777.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">GET /api/analytics · web/app.js</text>
+      <text x="45" y="777.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">src/monitor.rs · web/app.js</text>
     
       <rect class="node-ring" x="32" y="612" width="250" height="174" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
     </g>
@@ -195,14 +195,14 @@
     <rect x="377" y="225" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
     <svg x="382" y="230" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><rect x="9" y="10.5" width="6" height="4.8" rx="1" fill="#0F766E" stroke="none"/><path d="M10.2 10.5V9a1.8 1.8 0 0 1 3.6 0v1.5" stroke="#0F766E" stroke-width="1.8"/></svg>
   
-      <text x="413" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Session &amp; Crypto Guard</text>
-      <text x="413" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Isolation &amp; AES-256-GCM</text>
+      <text x="413" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Rate, Auth &amp; Crypto Guard</text>
+      <text x="413" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">20 RPM · 400k Tok · AES-GCM</text>
       <line x1="376" y1="261" x2="586" y2="261" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="378" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• HttpOnly cookie / EdDSA JWT</text><text x="378" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• SHA-256 AAD + AES-256-GCM</text><text x="378" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Origin, CSP, 12 req/min cap</text>
+      <text x="378" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• 20 RPM + 400k token window</text><text x="378" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• AES-256-GCM + owner_hash AAD</text><text x="378" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Server-only keys + BYOK RAM</text>
       
       <line x1="364" y1="361" x2="598" y2="361" stroke="#e4e4e7" stroke-width="1"/>
       <path d="M 364 361 H 598 V 380 Q 598 386 592 386 H 370 Q 364 386 364 380 Z" fill="#f4f4f5"/>
-      <text x="377" y="377.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">src/main.rs · src/crypto.rs</text>
+      <text x="377" y="377.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">ratelimit.rs · crypto.rs · keys.rs</text>
     
       <rect class="node-ring" x="364" y="214" width="234" height="172" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
     </g>
@@ -218,7 +218,7 @@
       <text x="713" y="237" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Rust Agent Orchestrator</text>
       <text x="713" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Axum 0.8 + Tokio Parallel Core</text>
       <line x1="676" y1="261" x2="904" y2="261" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="678" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Last 5 turns · Sem(6) cap</text><text x="678" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• tokio::join!(Answer, Mood)</text><text x="678" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Hard PII firewall to MCPs</text>
+      <text x="678" y="279" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Last 5 turns · Sem(8) cap</text><text x="678" y="297.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• tokio::join!(Answer, Mood)</text><text x="678" y="316" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Auto-fallback + PII firewall</text>
       
       <line x1="664" y1="361" x2="916" y2="361" stroke="#e4e4e7" stroke-width="1"/>
       <path d="M 664 361 H 916 V 380 Q 916 386 910 386 H 670 Q 664 386 664 380 Z" fill="#111111"/>
@@ -282,10 +282,10 @@
     <rect x="763" y="55" width="28" height="28" rx="5" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
     <svg x="768" y="60" width="18" height="18" viewBox="0 0 24 24" fill="#1A73E8"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></svg>
   
-      <text x="799" y="67" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Neon AI Gateway — Dual-Model + Gemini Credits Drop-In [4]</text>
-      <text x="799" y="82" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">OpenAI-Compatible Chat + SystemOne Classifier · Live Startup Rate Check</text>
+      <text x="799" y="67" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Neon AI Gateway — Free DeepSeek Primary + Fallbacks + BYOK Gemini [4]</text>
+      <text x="799" y="82" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Living Agent $0.00/1M Verified at Startup · 400k Token Sliding Budget</text>
       <line x1="696" y1="91" x2="1284" y2="91" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="698" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Primary Answer: deepseek-v4-1-flash-1214-fast ($0/1M) · GEMINI_API_KEY Auto-Switch</text><text x="698" y="127.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Parallel AI Sentiment: openjev-qwen35-4b ($0.042/1M input) via /typesafe/v1/systemone</text>
+      <text x="698" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Primary Answer + Mood: deepseek-v4-1-flash-1214-fast ($0/1M, 393k out)</text><text x="698" y="127.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Fallback Chain: kimi-k3-1-pro-fast ($0/1M) -&gt; local lexical KB · BYOK Gemini ready</text>
       
       <rect class="node-ring" x="684" y="44" width="612" height="112" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
     </g>
@@ -388,11 +388,11 @@
       <text x="446" y="635" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">Neon Lakebase Postgres 18 — Encrypted Vault [4]</text>
       <text x="446" y="650" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Project dark-wave-72648751 · aws-ap-southeast-1 · VerifyFull TLS</text>
       <line x1="376" y1="659" x2="904" y2="659" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="378" y="677" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• AES-256-GCM (question_enc, reply_enc, email_enc, topic_enc) + owner_hash AAD</text><text x="378" y="695.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Tables: turns, follow_ups, neon_auth.&quot;user&quot; · RLS Enabled · REVOKE PUBLIC</text><text x="378" y="714" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• 0.25–2 CU autoscale · Always-on (suspend=-1) · ~$7.11–$12.44 through Jan 7</text>
+      <text x="378" y="677" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• AES-256-GCM: turns, follow_ups, &amp; dedicated user_api_keys (BYOK) + AAD</text><text x="378" y="695.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• Live Audit: api_events + neon_auth.&quot;user&quot; · RLS Enabled · REVOKE PUBLIC</text><text x="378" y="714" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">• 0.25–2 CU autoscale · Always-on (suspend=-1) · Server secrets env-only</text>
       
       <line x1="364" y1="761" x2="916" y2="761" stroke="#e4e4e7" stroke-width="1"/>
       <path d="M 364 761 H 916 V 780 Q 916 786 910 786 H 370 Q 364 786 364 780 Z" fill="#f4f4f5"/>
-      <text x="377" y="777.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">schema.sql · PgPoolOptions(max=6) · Double-Encrypted At Rest</text>
+      <text x="377" y="777.5" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="10.1" font-weight="700" fill="#18181b">schema.sql · PgPoolOptions(max=6) · 4 RLS-Isolated Tables</text>
     
       <rect class="node-ring" x="364" y="612" width="552" height="174" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
     </g>

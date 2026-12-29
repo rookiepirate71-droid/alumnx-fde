@@ -1,0 +1,152 @@
+/// Alumnx Studio Beacon — Native Bloodshot Studio OpenPBR 3D render.
+/// Renders machined dark obsidian & Alumnx ember-copper precision telemetry rings
+/// with physical camera DOF and AgX cinema grading.
+namespace bloodshot.alumnx_beacon
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn p(radius: f32, height: f32) -> bloodshot.Profile3D { bloodshot.profile3d(radius, height) }
+
+priv fn core_monolith() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([
+        p(0.0, 0.04), p(0.62, 0.04), p(0.68, 0.0), p(0.76, 0.0),
+        p(0.78, 0.06), p(0.74, 0.14), p(0.56, 0.22), p(0.46, 0.38),
+        p(0.42, 0.72), p(0.46, 0.96), p(0.54, 1.06), p(0.52, 1.14),
+        p(0.44, 1.18), p(0.28, 1.16), p(0.18, 1.06), p(0.0, 1.04)
+    ], 144)
+}
+
+@derive(Copy)
+priv struct Settings {
+    key_x: f32
+    ember_glow: f32
+}
+
+priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot.Error } {
+    let key_x = params.float(bloodshot.FloatParam {
+        name: "key_x", domain: .Look, initial: -3.1, min: -6.0, max: 6.0
+        help: "Horizontal position of primary silver studio key light"
+    })?
+    let ember_glow = params.float(bloodshot.FloatParam {
+        name: "ember_glow", domain: .Look, initial: 1.0, min: 0.2, max: 2.5
+        help: "Alumnx ember-copper accent light multiplier"
+    })?
+    Settings { key_x: key_x.to_f32(), ember_glow: ember_glow.to_f32() }
+}
+
+@derive(Copy)
+priv struct Rig {
+    settings: Settings
+    core: bloodshot.MeshId
+    ring_inner: bloodshot.MeshId
+    ring_outer: bloodshot.MeshId
+    sweep: bloodshot.MeshId
+    card: bloodshot.MeshId
+}
+
+priv fn camera(t: f32) -> bloodshot.Camera3D {
+    let u = ui.clamp01(t / 1.5)
+    let eye = v(-2.1 + 1.5 * u, 2.35 + 0.45 * u, 4.95 - 0.55 * u)
+    let aim = v(0.0, 0.58, 0.0)
+    let delta = aim.sub(eye)
+    let forward = delta.unit()
+    let dist = delta.dot(forward)
+    bloodshot.Camera3D.photograph(eye, aim, dist, 0.26, 0.48, 4.5)
+}
+
+priv fn expose(r: Rig, mut s: bloodshot.Scene3D, open: bloodshot.Camera3D, close: bloodshot.Camera3D) {
+    s.begin_shutter(open, close, bloodshot.Trace3D {
+        spp: 64u32, bounces: 5u32, sample_key: .Some(713u64)
+        denoise_passes: 3u32, coverage_filter: 0.62
+        environment: v(0.018, 0.022, 0.030), exposure: 1.18
+    })
+    // Machined obsidian core with polished clearcoat
+    let obsidian = bloodshot.Material3D {
+        albedo: v(0.042, 0.052, 0.072), metallic: 0.85, roughness: 0.19, base_ior: 1.52
+        clearcoat: 0.65, coat_roughness: 0.08, coat_ior: 1.50
+    }
+    s.instance(r.core, bloodshot.Transform3D {}, obsidian)
+
+    // Alumnx signature ember-copper precision inner ring
+    let ember_copper = bloodshot.Material3D {
+        albedo: v(0.92, 0.34, 0.06), metallic: 1.0, roughness: 0.15
+    }
+    s.instance(r.ring_inner, bloodshot.Transform3D.at(v(0.0, 0.56, 0.0)), ember_copper)
+
+    // Brushed titanium outer calibration ring
+    let titanium = bloodshot.Material3D {
+        albedo: v(0.78, 0.81, 0.86), metallic: 1.0, roughness: 0.22
+    }
+    s.instance(r.ring_outer, bloodshot.Transform3D.at(v(0.0, 0.12, 0.0)), titanium)
+
+    // Matte dark slate cyclorama
+    s.instance(r.sweep, bloodshot.Transform3D {}, bloodshot.Material3D {
+        albedo: v(0.018, 0.021, 0.030), roughness: 0.64
+    })
+
+    let up = v(0.0, 1.0, 0.0)
+    let target = v(0.0, 0.62, 0.0)
+    // Cool crisp studio key light
+    s.area_light(r.card, v(r.settings.key_x, 4.2, 2.8), target, up, 3.2, 3.4, v(155.0, 162.0, 178.0))
+    // Warm Alumnx ember rim light
+    let g = r.settings.ember_glow
+    s.area_light(r.card, v(3.3, 2.6, -1.6), target, up, 1.1, 3.0, v(185.0 * g, 68.0 * g, 18.0 * g))
+    // Subtle cobalt overhead fill
+    s.area_light(r.card, v(0.2, 5.1, 0.8), target, up, 2.8, 0.9, v(48.0, 74.0, 132.0))
+}
+
+impl bloodshot.Painter for Rig {
+    fn draw(r: Rig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("alumnx beacon", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let t = bloodshot.secs(sample.t_ns)
+            let open = camera(t)
+            let close = camera(t + stage.shutter_s)
+            expose(r, mut stage.scene3d, open, close)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.05, bloom_threshold: 1.35, bloom_intensity: 0.055
+                bloom_radius_px: 18.0, vignette: 0.18
+            })
+        }
+    }
+}
+
+priv fn film(settings: Settings) -> bloodshot.Scene<Rig> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let rig = Rig {
+        settings,
+        core: g.add(core_monolith()),
+        ring_inner: g.add(bloodshot.Mesh3D.ring(0.86, 0.94, 0.045, 0.008, 144)),
+        ring_outer: g.add(bloodshot.Mesh3D.ring(1.38, 1.44, 0.028, 0.005, 144)),
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(30.0, 10.0, -8.0, 3.6, 12.0)),
+        card: g.add(bloodshot.Mesh3D.panel()),
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Hero")
+    seq.seek(bloodshot.ms(1500))
+    bloodshot.Scene<Rig> {
+        title: "Alumnx Beacon", duration_ns: bloodshot.ms(1500), rig: move rig, geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let settings = controls(mut params)?
+        match params.finish()? {
+            .Some(opts) => bloodshot.run_scene_cli(film(settings)?, opts)
+            .None => 0u8
+        }
+    } catch {
+        e => { std.sys.Stdio.eprintln("AlumnxBeacon: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

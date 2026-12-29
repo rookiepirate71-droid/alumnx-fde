@@ -1,9 +1,21 @@
 use reqwest::{Client, Url};
+use serde::Serialize;
 use serde_json::{json, Value};
+use std::time::Instant;
 
-const DEFAULT_EXA: &str = "https://mcp.exa.ai/mcp?tools=web_search_advanced_exa";
-const DEFAULT_CONTEXT_DEV: &str = "https://mcp.context.dev/mcp";
+pub const DEFAULT_EXA: &str = "https://mcp.exa.ai/mcp?tools=web_search_advanced_exa";
+pub const DEFAULT_CONTEXT_DEV: &str = "https://mcp.context.dev/mcp";
 const VERSION: &str = "2025-06-18";
+
+#[derive(Debug, Serialize)]
+pub struct ProbeResult {
+    pub server: String,
+    pub reachable: bool,
+    pub protocol_version: Option<String>,
+    pub latency_ms: u64,
+    pub tools: Vec<String>,
+    pub note: String,
+}
 
 struct Connection<'a> {
     http: &'a Client,
@@ -114,7 +126,6 @@ impl<'a> Connection<'a> {
     }
 }
 
-/// Strictly pins the Jobs MCP portal to https://api.alumnx.com/mcp/<id>.
 pub fn valid_portal(url: &str) -> bool {
     let Ok(u) = Url::parse(url) else { return false };
     u.scheme() == "https"
@@ -128,8 +139,6 @@ pub fn valid_portal(url: &str) -> bool {
         && u.fragment().is_none()
 }
 
-/// Sanitizes a public role or skill term before sending to public web MCP tools.
-/// Rejects emails, phone numbers, URLs, and long text so private PII never leaks.
 pub fn sanitize_public_topic(raw: &str) -> Option<String> {
     let cleaned = raw
         .split_whitespace()
@@ -157,7 +166,49 @@ pub fn sanitize_public_topic(raw: &str) -> Option<String> {
     Some(trimmed.to_string())
 }
 
-/// Dedicated MCP Route #1: Read-only Alumnx Jobs Portal (post_job is unreachable by allowlist).
+/// Live MCP Library probe: performs initialize + tools/list without exposing secrets.
+pub async fn probe_server(
+    http: &Client,
+    name: &str,
+    url: &str,
+    bearer: Option<&str>,
+    read_only_filter: Option<&[&str]>,
+) -> ProbeResult {
+    let start = Instant::now();
+    let Some(mut conn) = Connection::open(http, url, bearer).await else {
+        return ProbeResult {
+            server: name.to_string(),
+            reachable: false,
+            protocol_version: None,
+            latency_ms: start.elapsed().as_millis() as u64,
+            tools: vec![],
+            note: "Handshake failed or endpoint unreachable.".into(),
+        };
+    };
+    let ver = conn.version.clone();
+    let list = conn.send(2, "tools/list", json!({})).await;
+    let tools: Vec<String> = list
+        .as_ref()
+        .and_then(|v| v["tools"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["name"].as_str().map(str::to_owned))
+        .filter(|t| {
+            read_only_filter
+                .map(|allow| allow.contains(&t.as_str()))
+                .unwrap_or(true)
+        })
+        .collect();
+    ProbeResult {
+        server: name.to_string(),
+        reachable: true,
+        protocol_version: Some(ver),
+        latency_ms: start.elapsed().as_millis() as u64,
+        tools,
+        note: "Streamable HTTP MCP handshake & tool schema verified.".into(),
+    }
+}
+
 pub async fn job_search(http: &Client, url: &str, query: &str, resume: bool) -> Option<Value> {
     if !valid_portal(url) {
         return None;
@@ -184,7 +235,6 @@ pub async fn job_search(http: &Client, url: &str, query: &str, resume: bool) -> 
         .await
 }
 
-/// Dedicated MCP Route #2: Exa Public MCP — domain-pinned strictly to alumnx.com public articles.
 pub async fn exa_articles(http: &Client, exa_url: Option<&str>) -> Option<Value> {
     let url = exa_url.unwrap_or(DEFAULT_EXA);
     let mut conn = Connection::open(http, url, None).await?;
@@ -204,7 +254,6 @@ pub async fn exa_articles(http: &Client, exa_url: Option<&str>) -> Option<Value>
     .await
 }
 
-/// Dedicated MCP Route #3: Context.dev Public MCP — sanitized public role/market research ONLY.
 pub async fn context_market_search(
     http: &Client,
     context_url: Option<&str>,

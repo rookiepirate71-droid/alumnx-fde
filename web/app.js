@@ -1,15 +1,15 @@
 (() => {
-  const API_BASE = "";
   let threads = [];
   let activeThread = null;
   let activeTurns = [];
   let busy = false;
+  let sse = null;
 
   const $ = (id) => document.getElementById(id);
 
   async function api(path, opts = {}) {
     const headers = Object.assign({ "x-alumnx": "1" }, opts.headers || {});
-    const res = await fetch(API_BASE + path, Object.assign({ credentials: "same-origin" }, opts, { headers }));
+    const res = await fetch(path, Object.assign({ credentials: "same-origin" }, opts, { headers }));
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       throw new Error(text || `HTTP ${res.status}`);
@@ -22,41 +22,67 @@
   }
 
   function stageTotals(stages) {
-    let input = 0, output = 0, nano = 0;
+    let input = 0, output = 0, nano = 0, fallback = false;
     for (const s of stages || []) {
       input += Number(s.input || 0);
       output += Number(s.output || 0);
       nano += Number(s.nano_usd || 0);
+      if (s.fallback_used) fallback = true;
     }
-    return { input, output, usd: nano / 1e9 };
+    return { input, output, usd: nano / 1e9, fallback };
   }
 
   function formatUsd(usd) {
     return "$" + Number(usd || 0).toFixed(6);
   }
 
-  function formatTime(iso) {
-    if (!iso) return "";
+  function formatTime(isoOrMs) {
+    if (!isoOrMs) return "";
     try {
-      return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return new Date(isoOrMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     } catch {
       return "";
     }
   }
 
+  function updateRateUI(rate) {
+    if (!rate) return;
+    const tokPct = Math.min(100, Math.round((rate.tokens_used / Math.max(1, rate.token_limit)) * 100));
+    const rpmPct = Math.min(100, Math.round((rate.rpm_used / Math.max(1, rate.rpm_limit)) * 100));
+    const remK = Math.round(rate.tokens_remaining / 1000);
+    $("header-rate-text").textContent = `${rate.rpm_remaining}/${rate.rpm_limit} RPM · ${remK}k tok`;
+    $("rp-rpm").textContent = `${rate.rpm_remaining}/${rate.rpm_limit}`;
+    $("rp-tok-bar").style.width = `${tokPct}%`;
+    $("rp-tok-label").textContent = `${rate.tokens_used.toLocaleString()} / ${rate.token_limit.toLocaleString()} tokens`;
+
+    if ($("mon-rpm-bar")) {
+      $("mon-rpm-bar").style.width = `${rpmPct}%`;
+      $("mon-rpm-used").textContent = `${rate.rpm_used} used / min`;
+      $("mon-rpm-rem").textContent = `${rate.rpm_remaining} remaining (resets ${rate.reset_in_secs}s)`;
+      $("mon-tok-bar").style.width = `${tokPct}%`;
+      $("mon-tok-used").textContent = `${rate.tokens_used.toLocaleString()} used`;
+      $("mon-tok-rem").textContent = `${rate.tokens_remaining.toLocaleString()} remaining`;
+    }
+  }
+
   function setView(name) {
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
-    document.querySelectorAll(".nav-tab[data-view]").forEach((b) => {
+    document.querySelectorAll(".nav-pill[data-view]").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === name);
     });
     const el = $("view-" + name);
     if (el) el.classList.add("active");
     if (name === "analytics") loadAnalytics();
+    if (name === "monitor") loadMonitorSummary();
+    if (name === "mcp") loadMcpLibrary();
+    if (name === "vault") loadVault();
   }
 
+  // ==================== THREADS & CHAT ====================
   function renderThreads(filter = "") {
     const list = $("thread-list");
     list.replaceChildren();
+    $("thread-count-label").textContent = String(threads.length);
     const q = filter.trim().toLowerCase();
     const shown = threads.filter((t) =>
       !q || (t.title || "").toLowerCase().includes(q) || (t.preview || "").toLowerCase().includes(q)
@@ -64,7 +90,7 @@
     if (!shown.length) {
       const div = document.createElement("div");
       div.className = "empty-threads";
-      div.textContent = q ? "No matching conversations." : "No conversations yet. Ask about programs, fees, careers, or upload a résumé.";
+      div.textContent = q ? "No matching threads." : "Start a conversation about Alumnx programs, fees, careers, or attach a PDF/DOCX résumé.";
       list.appendChild(div);
       return;
     }
@@ -80,7 +106,6 @@
       meta.className = "thread-meta";
       meta.textContent = `${t.count || 1} msg`;
       top.append(title, meta);
-
       const prev = document.createElement("div");
       prev.className = "thread-preview";
       prev.textContent = t.preview || "";
@@ -98,13 +123,12 @@
       out += st.output;
       usd += st.usd;
     }
-    $("thread-cost-pill").textContent = `Thread: ${inp + out} tok (${inp} in / ${out} out) · ${formatUsd(usd)}`;
+    $("thread-cost-pill").textContent = `Thread: ${(inp + out).toLocaleString()} tok · ${formatUsd(usd)}`;
   }
 
   function renderTurn(turn) {
     const frag = document.createDocumentFragment();
 
-    // User bubble
     const uRow = document.createElement("div");
     uRow.className = "msg-row user";
     const uBub = document.createElement("div");
@@ -117,7 +141,6 @@
     uRow.appendChild(uBub);
     frag.appendChild(uRow);
 
-    // Bot bubble
     const bRow = document.createElement("div");
     bRow.className = "msg-row bot";
     const bBub = document.createElement("div");
@@ -135,7 +158,6 @@
     body.textContent = reply.text || "";
     bBub.appendChild(body);
 
-    // Non-PII resume profile strip
     if (reply.profile) {
       const strip = document.createElement("div");
       strip.className = "profile-strip";
@@ -160,7 +182,6 @@
       bBub.appendChild(strip);
     }
 
-    // Citations / Job Links
     if (Array.isArray(reply.links) && reply.links.length) {
       const lwrap = document.createElement("div");
       lwrap.className = "links-list";
@@ -187,10 +208,8 @@
       bBub.appendChild(lwrap);
     }
 
-    // Feedback + Per-query token & cost footer
     const foot = document.createElement("div");
     foot.className = "turn-footer";
-
     const fb = document.createElement("div");
     fb.className = "feedback-group";
     const lbl = document.createElement("span");
@@ -198,11 +217,7 @@
     lbl.textContent = "Rate:";
     fb.appendChild(lbl);
 
-    const choices = [
-      ["happy", "Happy"],
-      ["neutral", "Neutral"],
-      ["unhappy", "Not happy"],
-    ];
+    const choices = [["happy", "Happy"], ["neutral", "Neutral"], ["unhappy", "Not happy"]];
     for (const [val, label] of choices) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -217,9 +232,7 @@
             body: JSON.stringify({ rating: next }),
           });
           turn.feedback = next;
-          fb.querySelectorAll(".fb-btn").forEach((b, i) => {
-            b.classList.toggle("active", choices[i][0] === next);
-          });
+          fb.querySelectorAll(".fb-btn").forEach((b, i) => b.classList.toggle("active", choices[i][0] === next));
         } catch (err) {
           alert("Could not save rating: " + err.message);
         }
@@ -230,14 +243,13 @@
     const totals = stageTotals(turn.stages);
     const meter = document.createElement("div");
     meter.className = "meter-line";
-    const aiMood = turn.sentiment ? ` · AI mood: ${turn.sentiment}` : "";
-    meter.textContent = `${totals.input} in / ${totals.output} out · ${formatUsd(totals.usd)} · ${turn.elapsed_ms || 0} ms${aiMood}`;
-
+    const fbFlag = totals.fallback ? " · FALLBACK" : "";
+    const aiMood = turn.sentiment ? ` · AI: ${turn.sentiment}` : "";
+    meter.textContent = `${totals.input} in / ${totals.output} out · ${formatUsd(totals.usd)} · ${turn.elapsed_ms || 0} ms${aiMood}${fbFlag}`;
     foot.append(fb, meter);
     bBub.appendChild(foot);
     bRow.appendChild(bBub);
     frag.appendChild(bRow);
-
     return frag;
   }
 
@@ -246,9 +258,7 @@
     wrap.replaceChildren();
     $("welcome-card").classList.toggle("hidden", activeTurns.length > 0);
     $("btn-delete-thread").classList.toggle("hidden", !activeThread);
-    for (const t of activeTurns) {
-      wrap.appendChild(renderTurn(t));
-    }
+    for (const t of activeTurns) wrap.appendChild(renderTurn(t));
     updateThreadCostPill();
     const sc = $("chat-scroll");
     sc.scrollTop = sc.scrollHeight;
@@ -257,10 +267,9 @@
   async function loadSession() {
     const data = await api("/api/session");
     threads = data.threads || [];
-    const mcpPill = $("mcp-pill");
-    mcpPill.textContent = data.jobs ? "Jobs MCP: Live" : "Jobs MCP: Add URL";
-    mcpPill.classList.toggle("live", Boolean(data.jobs));
-    $("crypto-pill").textContent = `${data.encryption || "AES-256-GCM"} + RLS`;
+    $("living-model-label").textContent = data.living_model || "deepseek-v4-1-flash-1214-fast";
+    $("mcp-status-badge").textContent = data.jobs ? "Jobs MCP Live" : "Jobs MCP: Add Key";
+    updateRateUI(data.rate);
     renderThreads($("thread-search").value);
   }
 
@@ -297,6 +306,7 @@
       });
       activeThread = turn.thread;
       activeTurns.push(turn);
+      if (turn.rate) updateRateUI(turn.rate);
       renderMessages();
       await loadSession();
     } catch (err) {
@@ -304,18 +314,18 @@
     } finally {
       busy = false;
       $("btn-send").disabled = false;
-      $("btn-send").textContent = "Send";
+      $("btn-send").textContent = "Send ↑";
     }
   }
 
   async function uploadResume(file) {
     if (!file || busy) return;
     if (file.size > 4 * 1024 * 1024) {
-      alert("Please attach a PDF or DOCX résumé up to 4 MB.");
+      alert("Attach a text-based PDF or DOCX résumé up to 4 MB.");
       return;
     }
     busy = true;
-    $("btn-attach").textContent = "Parsing...";
+    $("btn-attach").textContent = "Parsing in RAM...";
     try {
       const headers = { "content-type": "application/octet-stream" };
       if (activeThread) headers["x-thread"] = activeThread;
@@ -326,22 +336,24 @@
       });
       activeThread = turn.thread;
       activeTurns.push(turn);
+      if (turn.rate) updateRateUI(turn.rate);
       renderMessages();
       await loadSession();
     } catch (err) {
       alert("Résumé analysis failed: " + err.message);
     } finally {
       busy = false;
-      $("btn-attach").textContent = "📎 Résumé";
+      $("btn-attach").textContent = "📎 Upload Résumé";
       $("resume-input").value = "";
     }
   }
 
+  // ==================== ANALYTICS ====================
   function renderBars(container, entries, total, colorMap = {}) {
     container.replaceChildren();
     if (!entries.length || total === 0) {
       const p = document.createElement("div");
-      p.className = "panel-note";
+      p.className = "card-note";
       p.textContent = "No data recorded yet.";
       container.appendChild(p);
       return;
@@ -377,31 +389,14 @@
 
     for (const r of rows) {
       const st = stageTotals(r.stages);
-      totIn += st.input;
-      totOut += st.output;
-      totUsd += st.usd;
-      totMs += Number(r.elapsed_ms || 0);
-
+      totIn += st.input; totOut += st.output; totUsd += st.usd; totMs += Number(r.elapsed_ms || 0);
       const cat = r.category || "General";
       catCounts.set(cat, (catCounts.get(cat) || 0) + 1);
       if (r.feedback && r.feedback in human) human[r.feedback]++;
       if (r.sentiment && r.sentiment in ai) ai[r.sentiment]++;
 
-      const c = convMap.get(r.thread) || {
-        thread: r.thread,
-        turns: 0,
-        cats: new Set(),
-        input: 0,
-        output: 0,
-        usd: 0,
-        human: [],
-        ai: [],
-      };
-      c.turns++;
-      c.cats.add(cat);
-      c.input += st.input;
-      c.output += st.output;
-      c.usd += st.usd;
+      const c = convMap.get(r.thread) || { thread: r.thread, turns: 0, cats: new Set(), input: 0, output: 0, usd: 0, human: [], ai: [] };
+      c.turns++; c.cats.add(cat); c.input += st.input; c.output += st.output; c.usd += st.usd;
       if (r.feedback) c.human.push(r.feedback);
       if (r.sentiment) c.ai.push(r.sentiment);
       convMap.set(r.thread, c);
@@ -413,89 +408,269 @@
     $("kpi-cost").textContent = formatUsd(totUsd);
     $("kpi-latency").textContent = rows.length ? `${Math.round(totMs / rows.length)} ms` : "0 ms";
 
-    const humanTotal = human.happy + human.neutral + human.unhappy;
-    const aiTotal = ai.happy + ai.neutral + ai.unhappy;
     const moodColors = { happy: "happy", neutral: "neutral", "not happy": "unhappy" };
-    renderBars(
-      $("human-bars"),
-      [["Happy", human.happy], ["Neutral", human.neutral], ["Not happy", human.unhappy]],
-      humanTotal,
-      moodColors
-    );
-    renderBars(
-      $("ai-bars"),
-      [["Happy", ai.happy], ["Neutral", ai.neutral], ["Not happy", ai.unhappy]],
-      aiTotal,
-      moodColors
-    );
-    const catSorted = Array.from(catCounts.entries()).sort((a, b) => b[1] - a[1]);
-    renderBars($("category-bars"), catSorted, rows.length);
+    renderBars($("human-bars"), [["Happy", human.happy], ["Neutral", human.neutral], ["Not happy", human.unhappy]], human.happy + human.neutral + human.unhappy, moodColors);
+    renderBars($("ai-bars"), [["Happy", ai.happy], ["Neutral", ai.neutral], ["Not happy", ai.unhappy]], ai.happy + ai.neutral + ai.unhappy, moodColors);
+    renderBars($("category-bars"), Array.from(catCounts.entries()).sort((a, b) => b[1] - a[1]), rows.length);
 
-    // Conversation rollup table
     const cBody = $("conv-table-body");
     cBody.replaceChildren();
     for (const c of convMap.values()) {
       const tr = document.createElement("tr");
       const meta = threads.find((t) => t.id === c.thread);
       const title = meta ? meta.title : c.thread.slice(0, 8);
-      const cells = [
-        title.slice(0, 36),
-        String(c.turns),
-        Array.from(c.cats).join(", "),
-        String(c.input),
-        String(c.output),
-        formatUsd(c.usd),
-        c.human.length ? c.human.join(", ") : "Unrated",
-        c.ai.length ? c.ai.join(", ") : "—",
-      ];
-      cells.forEach((txt, i) => {
-        const td = document.createElement("td");
-        if (i >= 3 && i <= 5) td.className = "mono-cell";
-        td.textContent = txt;
-        tr.appendChild(td);
-      });
+      [title.slice(0, 34), String(c.turns), Array.from(c.cats).join(", "), String(c.input), String(c.output), formatUsd(c.usd), c.human.length ? c.human.join(", ") : "Unrated", c.ai.length ? c.ai.join(", ") : "—"]
+        .forEach((txt, i) => {
+          const td = document.createElement("td");
+          if (i >= 3 && i <= 5) td.className = "mono-cell";
+          td.textContent = txt;
+          tr.appendChild(td);
+        });
       cBody.appendChild(tr);
     }
 
-    // Query-level audit table
     const qBody = $("query-table-body");
     qBody.replaceChildren();
     for (const r of rows.slice(0, 40)) {
       const st = stageTotals(r.stages);
-      const stageDesc = (r.stages || [])
-        .map((s) => `${s.stage || "Stage"} (${s.input || 0}/${s.output || 0})`)
-        .join(" + ");
+      const stageDesc = (r.stages || []).map((s) => `${s.stage || "Stage"}[${s.model || ""}]`).join(" + ");
       const tr = document.createElement("tr");
-      const cells = [
-        r.created || "",
-        r.category || "General",
-        stageDesc || "—",
-        `${st.input + st.output}`,
-        formatUsd(st.usd),
-        `${r.elapsed_ms || 0} ms`,
-        r.feedback ? `Human: ${r.feedback}` : "Not rated",
-        r.sentiment ? `AI: ${r.sentiment}` : "—",
-      ];
-      cells.forEach((txt, i) => {
-        const td = document.createElement("td");
-        if (i === 0 || (i >= 3 && i <= 5)) td.className = "mono-cell";
-        td.textContent = txt;
-        tr.appendChild(td);
-      });
+      [r.created || "", r.category || "General", stageDesc || "—", `${st.input + st.output}`, formatUsd(st.usd), `${r.elapsed_ms || 0} ms`, r.feedback ? `Human: ${r.feedback}` : "Not rated", r.sentiment ? `AI: ${r.sentiment}` : "—"]
+        .forEach((txt, i) => {
+          const td = document.createElement("td");
+          if (i === 0 || (i >= 3 && i <= 5)) td.className = "mono-cell";
+          td.textContent = txt;
+          tr.appendChild(td);
+        });
       qBody.appendChild(tr);
     }
   }
 
-  // Event wiring
-  document.querySelectorAll(".nav-tab[data-view]").forEach((btn) => {
+  // ==================== LIVE API MONITOR & SSE STREAM ====================
+  function prependLiveEvent(ev) {
+    // Update right mini-feed
+    const feed = $("rp-live-feed");
+    if (feed.querySelector(".rp-empty")) feed.replaceChildren();
+    const item = document.createElement("div");
+    item.className = "feed-item";
+    const top = document.createElement("div");
+    top.className = "feed-top";
+    top.textContent = `${ev.method} ${ev.route} · ${ev.status}`;
+    const sub = document.createElement("div");
+    sub.className = "feed-sub";
+    sub.textContent = `${ev.model} · ${ev.latency_ms}ms · ${ev.input_tokens + ev.output_tokens} tok`;
+    item.append(top, sub);
+    feed.prepend(item);
+    while (feed.children.length > 14) feed.lastChild.remove();
+
+    // Update Live Monitor table
+    const tbody = $("live-events-body");
+    if (tbody) {
+      const tr = document.createElement("tr");
+      [
+        formatTime(ev.ts_ms),
+        `${ev.method} ${ev.route}`,
+        String(ev.status),
+        ev.provider || "—",
+        ev.model || "—",
+        ev.fallback_used ? "YES" : "Primary",
+        `${ev.input_tokens} / ${ev.output_tokens}`,
+        formatUsd((ev.nano_usd || 0) / 1e9),
+        `${ev.latency_ms} ms`,
+      ].forEach((txt, i) => {
+        const td = document.createElement("td");
+        if (i === 0 || i === 2 || i >= 6) td.className = "mono-cell";
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      tbody.prepend(tr);
+      while (tbody.children.length > 50) tbody.lastChild.remove();
+    }
+  }
+
+  async function loadMonitorSummary() {
+    const data = await api("/api/monitor/summary");
+    updateRateUI(data.rate);
+    const t = data.totals || {};
+    $("mon-calls").textContent = String(t.calls || 0);
+    $("mon-errors").textContent = String(t.errors || 0);
+    $("mon-fallbacks").textContent = String(t.fallbacks || 0);
+    $("mon-lat").textContent = `${t.p50_ms || 0} / ${t.p95_ms || 0} ms`;
+    $("mon-usd").textContent = formatUsd((t.nano_usd || 0) / 1e9);
+
+    const tbody = $("live-events-body");
+    tbody.replaceChildren();
+    for (const ev of (data.recent || []).slice().reverse()) {
+      prependLiveEvent(ev);
+    }
+  }
+
+  function connectSse() {
+    if (sse) return;
+    sse = new EventSource("/api/monitor/stream");
+    sse.addEventListener("api_event", (e) => {
+      try {
+        const ev = JSON.parse(e.data);
+        prependLiveEvent(ev);
+      } catch {}
+    });
+    sse.onerror = () => {
+      const pill = $("sse-status-pill");
+      if (pill) pill.textContent = "SSE Reconnecting...";
+    };
+    sse.onopen = () => {
+      const pill = $("sse-status-pill");
+      if (pill) {
+        pill.replaceChildren();
+        const dot = document.createElement("span");
+        dot.className = "pulse-dot";
+        pill.append(dot, document.createTextNode(" SSE Live"));
+      }
+    };
+  }
+
+  // ==================== MCP LIBRARY ====================
+  async function loadMcpLibrary() {
+    const data = await api("/api/mcp/library");
+    const grid = $("mcp-grid");
+    grid.replaceChildren();
+    for (const s of data.servers || []) {
+      const card = document.createElement("div");
+      card.className = "mcp-card";
+
+      const head = document.createElement("div");
+      head.className = "card-head";
+      const h = document.createElement("h2");
+      h.textContent = s.name;
+      const badge = document.createElement("span");
+      badge.className = "pill-tag " + (s.configured ? "green" : "ember");
+      badge.textContent = s.source;
+      head.append(h, badge);
+
+      const host = document.createElement("div");
+      host.className = "mcp-host";
+      host.textContent = s.host;
+
+      const priv = document.createElement("p");
+      priv.className = "card-note";
+      priv.textContent = s.privacy;
+
+      const tools = document.createElement("div");
+      tools.className = "mcp-tools";
+      for (const t of s.allowed_tools || []) {
+        const sp = document.createElement("span");
+        sp.className = "tool-badge";
+        sp.textContent = t;
+        tools.appendChild(sp);
+      }
+      for (const b of s.blocked_tools || []) {
+        const sp = document.createElement("span");
+        sp.className = "tool-badge blocked";
+        sp.textContent = b + " (blocked)";
+        tools.appendChild(sp);
+      }
+
+      const probeBox = document.createElement("div");
+      probeBox.className = "probe-output hidden";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-outline";
+      btn.textContent = "Live Probe MCP Handshake";
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        btn.textContent = "Probing...";
+        try {
+          const res = await api("/api/mcp/probe", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ server_id: s.id }),
+          });
+          probeBox.textContent = res.reachable
+            ? `✓ Reachable (${res.protocol_version}, ${res.latency_ms} ms)\nTools: ${(res.tools || []).join(", ") || "none"}`
+            : `✗ ${res.note}`;
+          probeBox.classList.remove("hidden");
+        } catch (err) {
+          probeBox.textContent = "Error: " + err.message;
+          probeBox.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Live Probe MCP Handshake";
+        }
+      });
+
+      card.append(head, host, priv, tools, btn, probeBox);
+      grid.appendChild(card);
+    }
+  }
+
+  // ==================== ENCRYPTED USER API KEY VAULT ====================
+  async function loadVault() {
+    const data = await api("/api/keys");
+    const mat = $("env-matrix");
+    mat.replaceChildren();
+    for (const [k, ok] of Object.entries(data.server_env_status || {})) {
+      const row = document.createElement("div");
+      row.className = "env-row";
+      const name = document.createElement("span");
+      name.textContent = k;
+      const st = document.createElement("span");
+      st.className = "pill-tag " + (ok ? "green" : "");
+      st.textContent = ok ? "SERVER-ONLY ACTIVE" : "UNSET (OPTIONAL)";
+      row.append(name, st);
+      mat.appendChild(row);
+    }
+
+    const tbody = $("vault-table-body");
+    tbody.replaceChildren();
+    const list = data.user_keys || [];
+    if (!list.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.textContent = "No user-supplied keys stored yet. Add your personal Alumnx MCP URL or BYOK key above.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+    for (const item of list) {
+      const tr = document.createElement("tr");
+      [item.provider, item.label, item.key_hint, item.enabled ? "Encrypted Active" : "Disabled", item.updated].forEach((txt, i) => {
+        const td = document.createElement("td");
+        if (i === 0 || i === 2 || i === 4) td.className = "mono-cell";
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      const actTd = document.createElement("td");
+      const del = document.createElement("button");
+      del.className = "btn-outline danger";
+      del.textContent = "Delete";
+      del.addEventListener("click", async () => {
+        await api(`/api/keys/${item.id}`, { method: "DELETE" });
+        await loadVault();
+        await loadSession();
+      });
+      actTd.appendChild(del);
+      tr.appendChild(actTd);
+      tbody.appendChild(tr);
+    }
+  }
+
+  // ==================== EVENT WIRING ====================
+  document.querySelectorAll(".nav-pill[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => setView(btn.dataset.view));
+  });
+  $("btn-toggle-right").addEventListener("click", () => {
+    $("workspace-body").classList.toggle("right-collapsed");
   });
   $("btn-new-chat").addEventListener("click", startNewChat);
   $("thread-search").addEventListener("input", (e) => renderThreads(e.target.value));
   $("btn-refresh-analytics").addEventListener("click", loadAnalytics);
+  $("btn-refresh-monitor").addEventListener("click", loadMonitorSummary);
+  $("btn-refresh-mcp").addEventListener("click", loadMcpLibrary);
 
   $("btn-delete-thread").addEventListener("click", async () => {
-    if (!activeThread || !confirm("Delete this conversation permanently from Neon Postgres?")) return;
+    if (!activeThread || !confirm("Delete this encrypted conversation permanently from Neon Postgres?")) return;
     await api(`/api/chats/${activeThread}`, { method: "DELETE" });
     startNewChat();
     await loadSession();
@@ -507,54 +682,122 @@
     $("msg-input").value = "";
     sendQuestion(val);
   });
-
   $("msg-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       $("composer").requestSubmit();
     }
   });
-
   document.querySelectorAll(".prompt-chip").forEach((chip) => {
     chip.addEventListener("click", () => sendQuestion(chip.dataset.q));
   });
-
   $("btn-attach").addEventListener("click", () => $("resume-input").click());
   $("resume-input").addEventListener("change", (e) => uploadResume(e.target.files?.[0]));
 
-  // Optional Neon Auth Email Follow-Up modal
-  $("btn-open-auth").addEventListener("click", () => {
-    $("auth-result").classList.add("hidden");
-    $("auth-modal").classList.remove("hidden");
-  });
-  $("btn-close-auth").addEventListener("click", () => $("auth-modal").classList.add("hidden"));
-  $("auth-modal").addEventListener("click", (e) => {
-    if (e.target === $("auth-modal")) $("auth-modal").classList.add("hidden");
-  });
-  $("auth-form").addEventListener("submit", async (e) => {
+  // Vault save form
+  $("vault-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const btn = $("btn-send-magic");
-    btn.disabled = true;
+    const notice = $("vault-notice");
+    notice.classList.add("hidden");
+    try {
+      const res = await api("/api/keys", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          provider: $("vault-provider").value,
+          label: $("vault-label").value,
+          secret: $("vault-secret").value,
+        }),
+      });
+      $("vault-secret").value = "";
+      notice.className = "notice-box";
+      notice.textContent = `Saved ${res.saved.provider} (${res.saved.key_hint}) encrypted with AES-256-GCM inside user_api_keys.`;
+      notice.classList.remove("hidden");
+      await loadVault();
+      await loadSession();
+    } catch (err) {
+      notice.className = "notice-box err";
+      notice.textContent = "Could not save key: " + err.message;
+      notice.classList.remove("hidden");
+    }
+  });
+
+  // Dedicated Auth Card
+  function setAuthMode(mode) {
+    document.querySelectorAll(".auth-tab").forEach((b) => b.classList.toggle("active", b.dataset.authMode === mode));
+    $("auth-magic-form").classList.toggle("hidden", mode !== "magic");
+    $("auth-signin-form").classList.toggle("hidden", mode !== "signin");
+    $("auth-signup-form").classList.toggle("hidden", mode !== "signup");
+    $("auth-notice").classList.add("hidden");
+  }
+  document.querySelectorAll(".auth-tab").forEach((b) => b.addEventListener("click", () => setAuthMode(b.dataset.authMode)));
+  $("btn-open-auth").addEventListener("click", () => {
+    setAuthMode("magic");
+    $("auth-overlay").classList.remove("hidden");
+  });
+  const closeAuth = () => $("auth-overlay").classList.add("hidden");
+  $("btn-close-auth").addEventListener("click", closeAuth);
+  $("btn-guest-continue").addEventListener("click", closeAuth);
+  $("auth-overlay").addEventListener("click", (e) => { if (e.target === $("auth-overlay")) closeAuth(); });
+
+  function showAuthMsg(msg, isErr = false) {
+    const n = $("auth-notice");
+    n.className = isErr ? "notice-box err" : "notice-box";
+    n.textContent = msg;
+    n.classList.remove("hidden");
+  }
+
+  $("auth-magic-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
     try {
       const res = await api("/api/auth/magic-link", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          email: $("auth-email").value,
-          topic: $("auth-topic").value,
-        }),
+        body: JSON.stringify({ email: $("magic-email").value, topic: $("magic-topic").value }),
       });
-      const box = $("auth-result");
-      box.textContent = res.message || "Follow-up saved.";
-      box.classList.remove("hidden");
+      showAuthMsg(res.message || "Magic Link sent and follow-up encrypted.");
     } catch (err) {
-      alert("Follow-up failed: " + err.message);
-    } finally {
-      btn.disabled = false;
+      showAuthMsg(err.message, true);
     }
   });
 
-  loadSession().catch((err) => {
-    $("status-line").textContent = "Backend error: " + err.message;
+  $("auth-signin-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api("/api/auth/email-signin", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: $("signin-email").value, password: $("signin-pass").value }),
+      });
+      if (res.ok) showAuthMsg("Signed in via Neon Auth!");
+      else showAuthMsg(res.error || "Sign-in failed", true);
+    } catch (err) {
+      showAuthMsg(err.message, true);
+    }
   });
+
+  $("auth-signup-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api("/api/auth/email-signup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: $("signup-name").value, email: $("signup-email").value, password: $("signup-pass").value }),
+      });
+      if (res.ok) showAuthMsg("Account created in Neon Auth (neon_auth.user)!");
+      else showAuthMsg(res.error || "Sign-up failed", true);
+    } catch (err) {
+      showAuthMsg(err.message, true);
+    }
+  });
+
+  // Boot
+  loadSession()
+    .then(() => {
+      connectSse();
+      loadMonitorSummary().catch(() => {});
+    })
+    .catch((err) => {
+      $("header-rate-text").textContent = "Offline: " + err.message;
+    });
 })();

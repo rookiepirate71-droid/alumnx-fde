@@ -397,14 +397,14 @@ const diagramSvg = `
   ${card({
     id: "node-ui",
     x: 32, y: 214, w: 250, h: 170,
-    title: "WhatsApp-Style Web UI",
-    sub: "Multi-Turn Chat & Resume Drop",
+    title: "Alumnx Studio Web UI",
+    sub: "Chat · MCP Lib · BYOK Vault",
     lines: [
-      "• Persistent thread sidebar",
-      "• KB #heading= & job links",
-      "• Rating: Happy/Neutral/Unhappy",
+      "• Grounded chat + 3D Studio UI",
+      "• Dedicated Neon Auth card",
+      "• Key Vault + MCP Probe UI",
     ],
-    badge: "web/index.html · web/app.js",
+    badge: "web/* · Blender 5.3 + Bloodshot",
     iconElements: [(x, y, s) => brandSvg("whatsapp", "25D366", s, x, y)],
   })}
 
@@ -414,7 +414,7 @@ const diagramSvg = `
     title: "Neon Auth [4]",
     sub: "Managed Better Auth · Live",
     lines: [
-      "• Email OTP & 15m Magic Link",
+      "• Magic Link & Email/Password",
       "• Encrypted follow-ups & sync",
     ],
     badge: "src/auth.rs · EdDSA JWKS",
@@ -427,14 +427,14 @@ const diagramSvg = `
   ${card({
     id: "node-dashboard",
     x: 32, y: 612, w: 250, h: 174,
-    title: "Analytics Dashboard",
-    sub: "Live Telemetry & Feedback",
+    title: "Analytics & Live Monitor",
+    sub: "SSE Stream + Cost + Feedback",
     lines: [
       "• Human vs AI Sentiment split",
-      "• Categories & response latency",
-      "• Query + thread tokens & USD",
+      "• Live SSE (/api/monitor/stream)",
+      "• 400k tok guard & USD meter",
     ],
-    badge: "GET /api/analytics · web/app.js",
+    badge: "src/monitor.rs · web/app.js",
     iconElements: [chartIcon],
   })}
 
@@ -442,14 +442,14 @@ const diagramSvg = `
   ${card({
     id: "node-guard",
     x: 364, y: 214, w: 234, h: 172,
-    title: "Session & Crypto Guard",
-    sub: "Isolation & AES-256-GCM",
+    title: "Rate, Auth & Crypto Guard",
+    sub: "20 RPM · 400k Tok · AES-GCM",
     lines: [
-      "• HttpOnly cookie / EdDSA JWT",
-      "• SHA-256 AAD + AES-256-GCM",
-      "• Origin, CSP, 12 req/min cap",
+      "• 20 RPM + 400k token window",
+      "• AES-256-GCM + owner_hash AAD",
+      "• Server-only keys + BYOK RAM",
     ],
-    badge: "src/main.rs · src/crypto.rs",
+    badge: "ratelimit.rs · crypto.rs · keys.rs",
     iconElements: [shieldLockIcon],
   })}
 
@@ -459,9 +459,9 @@ const diagramSvg = `
     title: "Rust Agent Orchestrator",
     sub: "Axum 0.8 + Tokio Parallel Core",
     lines: [
-      "• Last 5 turns · Sem(6) cap",
+      "• Last 5 turns · Sem(8) cap",
       "• tokio::join!(Answer, Mood)",
-      "• Hard PII firewall to MCPs",
+      "• Auto-fallback + PII firewall",
     ],
     badge: "main.rs · agent.rs · jobs.rs",
     badgeDark: true,
@@ -501,11 +501,11 @@ const diagramSvg = `
   ${card({
     id: "node-gateway",
     x: 684, y: 44, w: 612, h: 112,
-    title: "Neon AI Gateway — Dual-Model + Gemini Credits Drop-In [4]",
-    sub: "OpenAI-Compatible Chat + SystemOne Classifier · Live Startup Rate Check",
+    title: "Neon AI Gateway — Free DeepSeek Primary + Fallbacks + BYOK Gemini [4]",
+    sub: "Living Agent $0.00/1M Verified at Startup · 400k Token Sliding Budget",
     lines: [
-      "• Primary Answer: deepseek-v4-1-flash-1214-fast ($0/1M) · GEMINI_API_KEY Auto-Switch",
-      "• Parallel AI Sentiment: openjev-qwen35-4b ($0.042/1M input) via /typesafe/v1/systemone",
+      "• Primary Answer + Mood: deepseek-v4-1-flash-1214-fast ($0/1M, 393k out)",
+      "• Fallback Chain: kimi-k3-1-pro-fast ($0/1M) -> local lexical KB · BYOK Gemini ready",
     ],
     iconElements: [
       (x, y, s) => brandSvg("neon", "00C982", s, x, y),
@@ -582,11 +582,11 @@ const diagramSvg = `
     title: "Neon Lakebase Postgres 18 — Encrypted Vault [4]",
     sub: "Project dark-wave-72648751 · aws-ap-southeast-1 · VerifyFull TLS",
     lines: [
-      "• AES-256-GCM (question_enc, reply_enc, email_enc, topic_enc) + owner_hash AAD",
-      "• Tables: turns, follow_ups, neon_auth.\"user\" · RLS Enabled · REVOKE PUBLIC",
-      "• 0.25–2 CU autoscale · Always-on (suspend=-1) · ~$7.11–$12.44 through Jan 7",
+      "• AES-256-GCM: turns, follow_ups, & dedicated user_api_keys (BYOK) + AAD",
+      "• Live Audit: api_events + neon_auth.\"user\" · RLS Enabled · REVOKE PUBLIC",
+      "• 0.25–2 CU autoscale · Always-on (suspend=-1) · Server secrets env-only",
     ],
-    badge: "schema.sql · PgPoolOptions(max=6) · Double-Encrypted At Rest",
+    badge: "schema.sql · PgPoolOptions(max=6) · 4 RLS-Isolated Tables",
     iconElements: [
       (x, y, s) => brandSvg("postgresql", "4169E1", s, x, y),
       (x, y, s) => brandSvg("neon", "00C982", s, x, y),
@@ -641,10 +641,10 @@ const sharedFooterHtml = `
     <div class="ref-box">
       <h3>Encryption, Identity &amp; Engineering Specs</h3>
       <ul class="ref-list">
-        <li><strong>Double Encryption &amp; RLS (Verified):</strong> TLS 1.3 (<code>VerifyFull</code>) in transit; <code>src/crypto.rs</code> <code>AES-256-GCM</code> (unique 96-bit nonce + <code>owner_hash</code> AAD) on <code>turns</code> &amp; <code>follow_ups</code> + Neon AES-256 at rest + Postgres RLS + <code>REVOKE ALL FROM PUBLIC</code>.</li>
-        <li><strong>Neon Auth Follow-Ups (Live):</strong> Managed Better Auth provisioned on <code>br-wispy-queen-br98p6oe</code> (<code>neon_auth."user"</code>, <code>src/auth.rs</code> EdDSA JWKS, Email OTP + 15m Magic Link via <code>auth@mail.myneon.app</code>) with zero-login guest fallback.</li>
-        <li><strong>Gemini API Credits Drop-In:</strong> <code>src/agent.rs :: infer_gemini()</code> activates automatically when <code>GEMINI_API_KEY</code> is set, keeping exact KB grounding, parallel sentiment, and query/thread token + USD metering intact.</li>
-        <li><strong>Verified Native Speed &amp; Tests [7]:</strong> 11/11 Rust unit tests + live Neon/Exa/CSRF/isolation checks passing; 20M-score benchmark verified Rust at <code>95 ms</code> vs Blood (<code>100 ms</code>), FTLC C++ (<code>144 ms</code>), GCC C++ (<code>145 ms</code>).</li>
+        <li><strong>Double Encryption &amp; Dedicated Key Vault:</strong> TLS 1.3 (<code>VerifyFull</code>) in transit; <code>src/crypto.rs</code> <code>AES-256-GCM</code> (unique 96-bit nonce + <code>owner_hash</code> AAD) on <code>turns</code>, <code>follow_ups</code>, and dedicated <code>user_api_keys</code> + Postgres RLS + <code>REVOKE ALL FROM PUBLIC</code>.</li>
+        <li><strong>Free Living Agent + 400k Cap + Fallbacks:</strong> Both Answer Selection &amp; Sentiment run on Neon's free <code>deepseek-v4-1-flash-1214-fast</code> (<code>$0/1M</code>, 400k sliding window, 20 RPM guard) with auto-fallback to free <code>kimi-k3-1-pro-fast</code> → local lexical KB, plus BYOK Gemini drop-in.</li>
+        <li><strong>Live SSE API Monitor &amp; MCP Library:</strong> Real-time <code>/api/monitor/stream</code> SSE telemetry + <code>api_events</code> audit table, plus interactive Streamable HTTP MCP probing across Alumnx Jobs, Exa, and Context.dev.</li>
+        <li><strong>Verified Native Speed &amp; 3D Studio Pipeline [7]:</strong> 14/14 Rust tests passing; 20M-score ranker at <code>95 ms</code> vs Blood (<code>100 ms</code>), FTLC C++ (<code>144 ms</code>), GCC C++ (<code>145 ms</code>); studio 3D UI plates rendered natively via Headless Blender 5.3 Cycles &amp; Bloodshot Studio.</li>
       </ul>
     </div>
 

@@ -297,7 +297,12 @@ fn parse_web_links(raw: &Value, default_note: &str) -> Vec<Link> {
 
 /// Searches the read-only Alumnx Jobs MCP portal, ranks deterministically in Rust,
 /// and never stores or transmits raw résumé PII.
-pub async fn search(app: &App, keyword: &str, profile: Option<resume::Profile>) -> Reply {
+pub async fn search(
+    app: &App,
+    keyword: &str,
+    profile: Option<resume::Profile>,
+    user_mcp_override: Option<&str>,
+) -> Reply {
     let query_text = if let Some(ref p) = profile {
         let mut parts = Vec::new();
         if !p.skills.is_empty() {
@@ -330,9 +335,9 @@ pub async fn search(app: &App, keyword: &str, profile: Option<resume::Profile>) 
         ));
     }
 
-    let Some(mcp_url) = app.jobs.as_deref() else {
+    let Some(mcp_url) = user_mcp_override.or(app.jobs.as_deref()) else {
         summary_lines.push(
-            "Alumnx Jobs MCP is ready to query as soon as ALUMNX_MCP_URL is configured in .env (get your personal link at https://alumnx.com/jobs → Connect through MCP)."
+            "Alumnx Jobs MCP is ready to query as soon as you add your personal Alumnx MCP URL in Vault / Keys (encrypted with AES-256-GCM) or ALUMNX_MCP_URL in .env."
                 .into(),
         );
         let mut r = Reply::new("Jobs", &summary_lines.join("\n\n"));
@@ -428,23 +433,28 @@ pub async fn articles(app: &App) -> Reply {
 }
 
 /// Dedicated Context.dev Public MCP application: public role/market research ONLY (zero PII).
-pub async fn market_context(app: &App, topic: &str) -> Reply {
+pub async fn market_context(
+    app: &App,
+    topic: &str,
+    user_context_key: Option<&str>,
+) -> Reply {
     let Some(safe_topic) = mcp::sanitize_public_topic(topic) else {
         return Reply::new(
             "Market",
             "Please share a short public role or technology title (for example: AI Engineer or Forward Deployed Engineer).",
         );
     };
+    let effective_key = user_context_key.or(app.context_dev_key.as_deref());
     let Some(raw) = mcp::context_market_search(
         &app.http,
         app.context_dev_url.as_deref(),
-        app.context_dev_key.as_deref(),
+        effective_key,
         &safe_topic,
     )
     .await
     else {
-        let note = if app.context_dev_key.is_none() {
-            format!("Context.dev MCP connected to mcp.context.dev/mcp (2025-06-18), but keyless search is rate-limited on this IP. Set CONTEXT_DEV_API_KEY in .env to run live \"{safe_topic}\" market lookups. Zero private chat or résumé PII was sent.")
+        let note = if effective_key.is_none() {
+            format!("Context.dev MCP connected to mcp.context.dev/mcp (2025-06-18), but keyless search is rate-limited on this IP. Add your Context.dev API key in Vault / Keys (encrypted with AES-256-GCM) to unlock live \"{safe_topic}\" market lookups. Zero private chat or résumé PII was sent.")
         } else {
             "Context.dev public market lookup couldn't complete right now. No private chat or résumé data was shared.".into()
         };
