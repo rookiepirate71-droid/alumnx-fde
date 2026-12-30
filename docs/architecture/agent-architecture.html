@@ -346,7 +346,7 @@
       <text x="1196" y="67" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">05a   System prompt + shortlist  [4]</text>
       <text x="1196" y="82" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Two parallel calls on a hit · no extra follow-up call</text>
       <line x1="1126" y1="91" x2="1492" y2="91" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="1128" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Now: Neon / gpt-oss-20b for both calls</text><text x="1128" y="127.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Planned: gemini-3.1-flash-lite for both calls</text><text x="1128" y="146" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Select IDs + conflict flag  |  Mood: latest question only</text>
+      <text x="1128" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Neon lane: gpt-oss-20b for both calls</text><text x="1128" y="127.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Gemini lane: gemini-3.1-flash-lite with your key</text><text x="1128" y="146" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Select IDs + conflict flag  |  Mood: latest question only</text>
 
       <rect class="node-ring" x="1114" y="44" width="390" height="112" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
     </g>
@@ -751,7 +751,7 @@
       <h3>Encryption, Identity &amp; Engineering Specs</h3>
       <ul class="ref-list">
         <li><strong>Double Encryption &amp; Dedicated Key Vault:</strong> TLS (<code>VerifyFull</code>) in transit; <code>src/crypto.rs</code> <code>AES-256-GCM</code> (unique 96-bit nonce + <code>owner_hash</code> AAD) on <code>turns</code>, <code>follow_ups</code>, and dedicated <code>user_api_keys</code> + Postgres RLS + <code>REVOKE ALL FROM PUBLIC</code>.</li>
-        <li><strong>Model use:</strong> Both calls use <code>gpt-oss-20b</code> now; <code>gemini-3.1-flash-lite</code> is planned. Selection returns IDs and a conflict flag; sentiment receives only the latest question. Rust renders the stored answer. See panel 06 for costs.</li>
+        <li><strong>Model use:</strong> Both calls use the configured lane: <code>gpt-oss-20b</code> via a Neon AI Gateway branch, or <code>gemini-3.1-flash-lite</code> with your own Gemini key. Selection returns IDs and a conflict flag; sentiment receives only the latest question. Rust renders the stored answer. See panel 06 for costs.</li>
         <li><strong>Live SSE API Monitor &amp; MCP Library:</strong> Real-time <code>/api/monitor/stream</code> SSE telemetry + <code>api_events</code> audit table, plus interactive Streamable HTTP MCP probing across Alumnx Jobs, Exa, and Context.dev.</li>
         <li><strong>Ranking [7]:</strong> Count matched skills as a percentage of listed skills and subtract up to 50 points for missing experience. Show the user which skills are missing.</li>
       </ul>

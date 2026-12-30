@@ -1,5 +1,7 @@
 # Alumnx AI Labs — Architecture Form Submission Answers
 
+> **Archival note:** this page records the original application design review. The project is now maintained as an independent open-source project; "approval" and "planned" wording reflects that earlier context. Current setup lives in [README](../README.md).
+
 Form: `https://forms.gle/6LDgVJLk9NKWiH869` — submit by **2 January 2027** (the guide gives the date only, no time).
 Deliverables form: `https://forms.gle/qhPwLFgRcu87NuwNA` — final deadline **Sunday, 3 January 2027, 23:59:59 IST**.
 Required deliverables: GitHub repository URL (this README explains how to run it), deployed application URL (guest access enabled; no test login needed), and a **2–3 minute explanation video** viewable by anyone with the link.
@@ -11,7 +13,7 @@ Deliverables in repo:
 - Print sheet HTML: `docs/architecture/agent-architecture-print.html`
 - Deployed application: pending deployment (guest access — click **Continue as guest**; no test credentials needed)
 - Explanation video (2–3 min, link-viewable): pending publication
-- GitHub repository: https://github.com/rookiepirate71-droid/alumnx-fde/tree/alumnx-fde-submission
+- Project home: [README](../README.md)
 - Automated security/eval evidence: `tests/hardening_eval.rs` · `docs/EVAL_REPORT.md`
 
 ---
@@ -43,14 +45,14 @@ Engineering only: Hermes Kanban and advanced delegation tracked the work. SiYuan
 
 
 - Rust, Axum, Tokio, SQLx, reqwest, a browser SPA, and server-sent events.
-- Model IDs and metering rates live in `models.json`. See the approval notes below for the prototype configuration versus the planned Gemini switch.
+- Model IDs and metering rates live in `models.json`. See the configuration notes below for the Neon default lane versus the optional Gemini lane.
 - Neon Postgres 18 (Lakebase), AES-256-GCM fields with `owner_hash` AAD, row-level security with `FORCE ROW LEVEL SECURITY`, optional Neon Auth, and a scoped encrypted `user_api_keys` vault (BYOK).
 - Poppler (`pdftotext` with `env_clear()`, 6 s timeout, 256 KB cap), quick-xml and ZIP parsing. Alumnx Jobs MCP with read-only `search_jobs_by_resume` and `search_jobs_by_keyword` and host pinning. Exa for public Alumnx posts. Context.dev is optional and did not provide keyless results during testing.
 
 
 ### Design approval: flowchart steps 4, 5a, 5b and panel 06
 
-**Running now:** `gpt-oss-20b` via Neon AI Gateway for evidence selection and sentiment. It was the lowest-priced enabled chat model in the branch catalogue at verification ($0.07 input / $0.30 output per million). **Planned after approval:** `gemini-3.1-flash-lite` for those same two calls ($0.25 / $1.50 per million); no Gemini API usage is claimed. A follow-up repeats the same retrieval path, without a rewrite call. Retrieval, tool dispatch, résumé extraction, ranking and citation rendering use Rust, not a model.
+**Default lane (own Neon AI Gateway credentials):** `gpt-oss-20b` for evidence selection and sentiment. It was the lowest-priced enabled chat model in the branch catalogue at verification ($0.07 input / $0.30 output per million). **Optional lane (own Gemini key):** `gemini-3.1-flash-lite` for those same two calls ($0.25 / $1.50 per million). **No-key lane:** deterministic `lexical-kb-v1` retrieval and `lexicon-v1` tone. No Gemini API usage is claimed. A follow-up repeats the same retrieval path, without a rewrite call. Retrieval, tool dispatch, résumé extraction, ranking and citation rendering use Rust, not a model.
 
 **Step 4 — Retrieve before inference.** `knowledge.json` contains 54 reviewed Q&As, each a complete answer with a stable ID, question, heading, source URL and `conflicts_with` list. No arbitrary token windows or overlap: splitting would separate conditions from prices or dates from their sources. The longest record is the comparison of the two official timelines. Its linked Participant Guide excerpt is always included, not independently ranked.
 

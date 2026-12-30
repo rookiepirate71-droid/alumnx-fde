@@ -1,0 +1,54 @@
+name: Bug report
+description: Report something that is broken
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not paste secrets, `.env` contents, tokens, or private MCP links.**
+        For security vulnerabilities, use the repository's Security tab instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. run `...`
+        2. ask `...`
+        3. see `...`
+    validations:
+      required: true
+  - type: dropdown
+    id: inference
+    attributes:
+      label: Inference mode
+      options:
+        - local
+        - neon
+        - gemini
+        - not sure
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or version
+      placeholder: output of `git rev-parse --short HEAD`
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: OS, Rust version (`rustc --version`), how you run the app (Docker, cargo run)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (redacted)
+      description: Remove tokens, URLs with credentials, and personal data.
+      render: text

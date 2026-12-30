@@ -1574,7 +1574,7 @@ fn opt_var(name: &str) -> Option<String> {
 async fn overview() -> axum::response::Html<String> {
     // The same static site offers a setup guide when no app server exists.
     axum::response::Html(include_str!("../docs/index.html")
-        .replace("https://github.com/rookiepirate71-droid/alumnx-fde#running-locally", "/")
+        .replace("../README.md#quick-start", "/")
         .replace("Run the assistant", "Open the assistant"))
 }
 
@@ -1587,10 +1587,21 @@ async fn main() {
     } else {
         var("DATABASE_URL")
     };
+    // verify-full is the safe default for hosted Postgres; local Docker dev sets disable.
+    let ssl_mode = match opt_var("DATABASE_SSL_MODE").as_deref().unwrap_or("verify-full") {
+        "verify-full" => PgSslMode::VerifyFull,
+        "verify-ca" => PgSslMode::VerifyCa,
+        "require" => PgSslMode::Require,
+        "prefer" => PgSslMode::Prefer,
+        "disable" => PgSslMode::Disable,
+        other => panic!(
+            "Invalid DATABASE_SSL_MODE={other}: use verify-full, verify-ca, require, prefer or disable"
+        ),
+    };
     let opts = url
         .parse::<PgConnectOptions>()
         .expect("Invalid Postgres configuration")
-        .ssl_mode(PgSslMode::VerifyFull);
+        .ssl_mode(ssl_mode);
     let db = PgPoolOptions::new()
         .max_connections(6)
         .acquire_timeout(Duration::from_secs(5))
@@ -1634,31 +1645,48 @@ async fn main() {
         .build()
         .unwrap();
 
-    let gateway = var("NEON_AI_GATEWAY_BASE_URL")
-        .trim_end_matches('/')
-        .to_string();
-    assert!(
-        gateway.starts_with("https://br-")
-            && gateway.ends_with(".neon.tech")
-            && gateway[8..]
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')),
-        "Invalid Neon AI Gateway URL"
-    );
-    let token = var("NEON_AI_GATEWAY_TOKEN");
+    let gateway = opt_var("NEON_AI_GATEWAY_BASE_URL")
+        .map(|u| u.trim_end_matches('/').to_string())
+        .unwrap_or_default();
+    if !gateway.is_empty() {
+        assert!(
+            gateway.starts_with("https://br-")
+                && gateway.ends_with(".neon.tech")
+                && gateway[8..]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')),
+            "Invalid Neon AI Gateway URL"
+        );
+    }
+    let token = opt_var("NEON_AI_GATEWAY_TOKEN").unwrap_or_default();
     let inference = match opt_var("ALUMNX_INFERENCE").as_deref().unwrap_or("neon") {
-        "neon" if agent::check_rates(&http, &gateway, &token).await => agent::Inference::Neon,
-        "gemini" => agent::Inference::Gemini,
-        "local" => agent::Inference::Local,
-        _ => {
-            eprintln!("Provider unavailable or rates not verified; using lexical-kb-v1.");
+        "neon" if !gateway.is_empty()
+            && !token.is_empty()
+            && agent::check_rates(&http, &gateway, &token).await =>
+        {
+            agent::Inference::Neon
+        }
+        "neon" => {
+            eprintln!("Neon AI Gateway is not configured or its rates are not verified; using local lexical-kb-v1. Set NEON_AI_GATEWAY_BASE_URL + NEON_AI_GATEWAY_TOKEN, or ALUMNX_INFERENCE=local.");
             agent::Inference::Local
         }
+        "gemini" => {
+            if opt_var("GEMINI_API_KEY").is_none() {
+                eprintln!("GEMINI_API_KEY is unset; the local lexical-kb-v1 fallback will answer.");
+            }
+            agent::Inference::Gemini
+        }
+        "local" => agent::Inference::Local,
+        other => panic!("Unsupported ALUMNX_INFERENCE={other}: use neon, gemini or local"),
     };
 
     let enc_secret = opt_var("APP_ENCRYPTION_KEY").unwrap_or_else(|| {
-        eprintln!("Warning: APP_ENCRYPTION_KEY unset — deriving local key from NEON_AI_GATEWAY_TOKEN. Set APP_ENCRYPTION_KEY in .env for production.");
-        var("NEON_AI_GATEWAY_TOKEN")
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        use rand::RngCore;
+        let mut key = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut key);
+        eprintln!("Warning: APP_ENCRYPTION_KEY unset — generated an ephemeral key for this process. Existing encrypted history will not decrypt after restart. Generate a stable key with `openssl rand -base64 32` and set APP_ENCRYPTION_KEY.");
+        STANDARD.encode(key)
     });
 
     let addr: std::net::SocketAddr = env::var("LISTEN_ADDR")

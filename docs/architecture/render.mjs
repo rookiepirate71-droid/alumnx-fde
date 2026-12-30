@@ -141,7 +141,7 @@ const INSPECTOR_DATA = {
     title: "Select evidence and classify sentiment",
     file: "models.json · src/agent.rs :: answer / sentiment",
     scopes: ["all", "chat", "analytics"],
-    summary: `Running: ${models.neon.id} via Neon AI Gateway. Planned after approval: ${models.gemini.id}. Both calls use the same configured model. Selection receives a shortlist; sentiment receives only the latest question. A follow-up reuses the same flow, not a third call.`,
+    summary: `Default lane: ${models.neon.id} via Neon AI Gateway (own credentials). Optional lane: ${models.gemini.id} with your own Gemini key. Both calls use the same configured model. Selection receives a shortlist; sentiment receives only the latest question. A follow-up reuses the same flow, not a third call.`,
     privacy: "No model sees an uploaded file, old answer, job listing or web result. Unavailable inference uses lexical-kb-v1 and lexicon-v1. No automatic paid-provider switch.",
     citations: ["[4] Model configuration and metering"],
   },
@@ -525,7 +525,7 @@ const diagramSvg = `
     iconElements:[(x,y,s)=>brandSvg("googledocs","4285F4",s,x,y)]})}
   ${card({id:"node-gateway", x:1114,y:44,w:390,h:112,
     title:"05a   System prompt + shortlist  [4]",sub:"Two parallel calls on a hit · no extra follow-up call",
-    lines:[`Now: Neon / ${models.neon.id} for both calls`, `Planned: ${models.gemini.id} for both calls`, "Select IDs + conflict flag  |  Mood: latest question only"],
+    lines:[`Neon lane: ${models.neon.id} for both calls`, `Gemini lane: ${models.gemini.id} with your key`, "Select IDs + conflict flag  |  Mood: latest question only"],
     iconElements:[(x,y,s)=>brandSvg("neon","00C982",s,x,y),(x,y,s)=>brandSvg("google-gemini","1A73E8",s,x,y)]})}
   ${card({id:"node-render",x:1574,y:44,w:312,h:112,
     title:"05b   Cite the reviewed answer",sub:"Rust · no generated prose",
@@ -655,7 +655,7 @@ const sharedFooterHtml = `
       <h3>Encryption, Identity &amp; Engineering Specs</h3>
       <ul class="ref-list">
         <li><strong>Double Encryption &amp; Dedicated Key Vault:</strong> TLS (<code>VerifyFull</code>) in transit; <code>src/crypto.rs</code> <code>AES-256-GCM</code> (unique 96-bit nonce + <code>owner_hash</code> AAD) on <code>turns</code>, <code>follow_ups</code>, and dedicated <code>user_api_keys</code> + Postgres RLS + <code>REVOKE ALL FROM PUBLIC</code>.</li>
-        <li><strong>Model use:</strong> Both calls use <code>${models.neon.id}</code> now; <code>${models.gemini.id}</code> is planned. Selection returns IDs and a conflict flag; sentiment receives only the latest question. Rust renders the stored answer. See panel 06 for costs.</li>
+        <li><strong>Model use:</strong> Both calls use the configured lane: <code>${models.neon.id}</code> via a Neon AI Gateway branch, or <code>${models.gemini.id}</code> with your own Gemini key. Selection returns IDs and a conflict flag; sentiment receives only the latest question. Rust renders the stored answer. See panel 06 for costs.</li>
         <li><strong>Live SSE API Monitor &amp; MCP Library:</strong> Real-time <code>/api/monitor/stream</code> SSE telemetry + <code>api_events</code> audit table, plus interactive Streamable HTTP MCP probing across Alumnx Jobs, Exa, and Context.dev.</li>
         <li><strong>Ranking [7]:</strong> Count matched skills as a percentage of listed skills and subtract up to 50 points for missing experience. Show the user which skills are missing.</li>
       </ul>
@@ -829,9 +829,9 @@ const printHtml = `<!DOCTYPE html>
   <div class="bottom-bar">
     <div class="bottom-left">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="#181717"><path d="${icons.github.path}"/></svg>
-      <span>github.com/rookiepirate71-droid/alumnx-fde · Code-rendered schematic (docs/architecture/render.mjs)</span>
+      <span>Open-source Alumnx FDE Assistant · Code-rendered schematic (docs/architecture/render.mjs)</span>
     </div>
-    <span>Alumnx AI Labs · AI FDE Talent Hunt · Agent Architecture Submission (Due 2 Jan 2027 IST)</span>
+    <span>Open-source grounded assistant · Independent project</span>
   </div>
 </div>
 </body>

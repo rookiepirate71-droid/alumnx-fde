@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+target
+node_modules
+coverage
+dist
+artifacts
+*.log
+*.pdf
+*.doc
+*.docx

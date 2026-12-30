@@ -1,5 +1,7 @@
 # FDE Talent Hunt · design approval review
 
+> **Archival note:** this page records the original application design review. The project is now maintained as an independent open-source project; "approval" and "planned" wording reflects that earlier context. Current setup lives in [README](../README.md).
+
 Branch `alumnx-fde-submission` · 30 December 2026. Paths refer to the repository root or `docs/`.
 
 **25 done, 4 partial.** The system now retrieves before model use. The old chart put inference before retrieval and showed Gemini as current. The running prototype uses Neon; Gemini is the proposed post-approval design. No Gemini usage was measured.

@@ -330,7 +330,7 @@
       <text x="1196" y="67" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#09090b">05a   System prompt + shortlist  [4]</text>
       <text x="1196" y="82" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#52525b">Two parallel calls on a hit · no extra follow-up call</text>
       <line x1="1126" y1="91" x2="1492" y2="91" stroke="#e4e4e7" stroke-width="1"/>
-      <text x="1128" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Now: Neon / gpt-oss-20b for both calls</text><text x="1128" y="127.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Planned: gemini-3.1-flash-lite for both calls</text><text x="1128" y="146" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Select IDs + conflict flag  |  Mood: latest question only</text>
+      <text x="1128" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Neon lane: gpt-oss-20b for both calls</text><text x="1128" y="127.5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Gemini lane: gemini-3.1-flash-lite with your key</text><text x="1128" y="146" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.3" font-weight="500" fill="#27272a">Select IDs + conflict flag  |  Mood: latest question only</text>
 
       <rect class="node-ring" x="1114" y="44" width="390" height="112" rx="7" fill="none" stroke="#18181b" stroke-width="1.4"/>
     </g>
@@ -694,7 +694,7 @@
       <h3>Encryption, Identity &amp; Engineering Specs</h3>
       <ul class="ref-list">
         <li><strong>Double Encryption &amp; Dedicated Key Vault:</strong> TLS (<code>VerifyFull</code>) in transit; <code>src/crypto.rs</code> <code>AES-256-GCM</code> (unique 96-bit nonce + <code>owner_hash</code> AAD) on <code>turns</code>, <code>follow_ups</code>, and dedicated <code>user_api_keys</code> + Postgres RLS + <code>REVOKE ALL FROM PUBLIC</code>.</li>
-        <li><strong>Model use:</strong> Both calls use <code>gpt-oss-20b</code> now; <code>gemini-3.1-flash-lite</code> is planned. Selection returns IDs and a conflict flag; sentiment receives only the latest question. Rust renders the stored answer. See panel 06 for costs.</li>
+        <li><strong>Model use:</strong> Both calls use the configured lane: <code>gpt-oss-20b</code> via a Neon AI Gateway branch, or <code>gemini-3.1-flash-lite</code> with your own Gemini key. Selection returns IDs and a conflict flag; sentiment receives only the latest question. Rust renders the stored answer. See panel 06 for costs.</li>
         <li><strong>Live SSE API Monitor &amp; MCP Library:</strong> Real-time <code>/api/monitor/stream</code> SSE telemetry + <code>api_events</code> audit table, plus interactive Streamable HTTP MCP probing across Alumnx Jobs, Exa, and Context.dev.</li>
         <li><strong>Ranking [7]:</strong> Count matched skills as a percentage of listed skills and subtract up to 50 points for missing experience. Show the user which skills are missing.</li>
       </ul>
@@ -719,9 +719,9 @@
   <div class="bottom-bar">
     <div class="bottom-left">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="#181717"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-      <span>github.com/rookiepirate71-droid/alumnx-fde · Code-rendered schematic (docs/architecture/render.mjs)</span>
+      <span>Open-source Alumnx FDE Assistant · Code-rendered schematic (docs/architecture/render.mjs)</span>
     </div>
-    <span>Alumnx AI Labs · AI FDE Talent Hunt · Agent Architecture Submission (Due 2 Jan 2027 IST)</span>
+    <span>Open-source grounded assistant · Independent project</span>
   </div>
 </div>
 </body>

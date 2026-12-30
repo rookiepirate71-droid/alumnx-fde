@@ -1,0 +1,37 @@
+# Zero-account local stack: Postgres + the app in deterministic local mode.
+# Usage: docker compose up --build  →  http://127.0.0.1:4318
+# Uses only throwaway local values; no external API keys or accounts are needed.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: alumnx
+      POSTGRES_PASSWORD: alumnx
+      POSTGRES_DB: alumnx
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alumnx -d alumnx"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://alumnx:alumnx@db:5432/alumnx
+      DATABASE_URL_UNPOOLED: postgres://alumnx:alumnx@db:5432/alumnx
+      DATABASE_SSL_MODE: disable
+      # Local development only. Replace with `openssl rand -base64 32` for real deployments.
+      APP_ENCRYPTION_KEY: local-dev-only-change-me-generate-your-own-base64-key
+      ALUMNX_INFERENCE: local
+      LISTEN_ADDR: 0.0.0.0:4318
+    command: ["sh", "-c", "alumnx-fde --migrate && alumnx-fde"]
+    ports:
+      - "4318:4318"
+
+volumes:
+  pgdata:

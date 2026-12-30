@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn masks_secrets_without_leaking_prefix() {
-        assert_eq!(mask_hint("AIzaSySuperSecretKey1234"), "••••1234");
+        assert_eq!(mask_hint("demo-fixture-not-a-real-key-1234"), "••••1234");
         assert_eq!(mask_hint("short"), "••••••");
         assert!(!mask_hint("sk-live-secret-9988").contains("sk-"));
     }
