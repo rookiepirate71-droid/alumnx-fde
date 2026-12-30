@@ -4,11 +4,30 @@
   let activeTurns = [];
   let busy = false;
   let sse = null;
+  let authToken = null;
+  let authUser = null;
 
   const $ = (id) => document.getElementById(id);
 
+  function updateAuthButton(user) {
+    authUser = user || null;
+    const btn = $("btn-open-auth");
+    if (!btn) return;
+    if (authUser && authUser.email) {
+      const label = authUser.email.length > 22 ? authUser.email.slice(0, 20) + "…" : authUser.email;
+      btn.textContent = label;
+      btn.title = `Signed in via Neon Auth (${authUser.email})`;
+    } else {
+      btn.textContent = "Sign in";
+      btn.title = "Sign in with Magic Link, Email + Password, or Guest";
+    }
+  }
+
   async function api(path, opts = {}) {
     const headers = Object.assign({ "x-alumnx": "1" }, opts.headers || {});
+    if (authToken && !headers.authorization && !headers.Authorization) {
+      headers.authorization = `Bearer ${authToken}`;
+    }
     const res = await fetch(path, Object.assign({ credentials: "same-origin" }, opts, { headers }));
     if (!res.ok) {
       const text = await res.text().catch(() => "");
@@ -267,13 +286,15 @@
   async function loadSession() {
     const data = await api("/api/session");
     threads = data.threads || [];
-    $("living-model-label").textContent = data.living_model || "deepseek-v4-1-flash-1214-fast";
-    $("mcp-status-badge").textContent = data.jobs ? "Jobs MCP Live" : "Jobs MCP: Add Key";
+    $("living-model-label").textContent = data.living_model || "Alumnx knowledge base";
+    $("mcp-status-badge").textContent = data.jobs ? "Jobs configured" : "Add Jobs link";
+    if (data.auth_user) updateAuthButton(data.auth_user);
     updateRateUI(data.rate);
     renderThreads($("thread-search").value);
   }
 
   async function openThread(id) {
+    if (busy) return;
     activeThread = id;
     activeTurns = await api(`/api/chats/${id}`);
     const match = threads.find((t) => t.id === id);
@@ -284,6 +305,7 @@
   }
 
   function startNewChat() {
+    if (busy) return;
     activeThread = null;
     activeTurns = [];
     $("chat-title").textContent = "Alumnx FDE Assistant";
@@ -293,11 +315,27 @@
     $("msg-input").focus();
   }
 
+  function pending(question, status) {
+    $("welcome-card").classList.add("hidden");
+    for (const [kind, text] of [["user",question],["bot",status]]) {
+      const row = document.createElement("div");
+      row.className = `msg-row ${kind} pending`;
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+      if (kind === "bot") bubble.setAttribute("role", "status");
+      row.appendChild(bubble);
+      $("messages").appendChild(row);
+    }
+    $("chat-scroll").scrollTop = $("chat-scroll").scrollHeight;
+  }
+
   async function sendQuestion(text) {
     if (busy || !text.trim()) return;
     busy = true;
     $("btn-send").disabled = true;
-    $("btn-send").textContent = "...";
+    $("btn-send").textContent = "…";
+    pending(text.trim(), "Checking sources…");
     try {
       const turn = await api("/api/chat", {
         method: "POST",
@@ -310,6 +348,8 @@
       renderMessages();
       await loadSession();
     } catch (err) {
+      renderMessages();
+      $("msg-input").value = text;
       alert("Request failed: " + err.message);
     } finally {
       busy = false;
@@ -325,7 +365,8 @@
       return;
     }
     busy = true;
-    $("btn-attach").textContent = "Parsing in RAM...";
+    $("upload-label").textContent = "Reading…";
+    pending("Find jobs for my résumé", "Reading skills and checking Alumnx Jobs…");
     try {
       const headers = { "content-type": "application/octet-stream" };
       if (activeThread) headers["x-thread"] = activeThread;
@@ -340,10 +381,11 @@
       renderMessages();
       await loadSession();
     } catch (err) {
+      renderMessages();
       alert("Résumé analysis failed: " + err.message);
     } finally {
       busy = false;
-      $("btn-attach").textContent = "📎 Upload Résumé";
+      $("upload-label").textContent = "Upload résumé";
       $("resume-input").value = "";
     }
   }
@@ -433,7 +475,7 @@
     qBody.replaceChildren();
     for (const r of rows.slice(0, 40)) {
       const st = stageTotals(r.stages);
-      const stageDesc = (r.stages || []).map((s) => `${s.stage || "Stage"}[${s.model || ""}]`).join(" + ");
+      const stageDesc = (r.stages || []).map((s) => `${s.stage || "Stage"} · ${s.model || "—"} · ${s.input || 0} in / ${s.output || 0} out · ${formatUsd((s.nano_usd || 0)/1e9)}`).join("\n");
       const tr = document.createElement("tr");
       [r.created || "", r.category || "General", stageDesc || "—", `${st.input + st.output}`, formatUsd(st.usd), `${r.elapsed_ms || 0} ms`, r.feedback ? `Human: ${r.feedback}` : "Not rated", r.sentiment ? `AI: ${r.sentiment}` : "—"]
         .forEach((txt, i) => {
@@ -576,7 +618,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn-outline";
-      btn.textContent = "Live Probe MCP Handshake";
+      btn.textContent = "Test connection";
       btn.addEventListener("click", async () => {
         btn.disabled = true;
         btn.textContent = "Probing...";
@@ -595,7 +637,7 @@
           probeBox.classList.remove("hidden");
         } finally {
           btn.disabled = false;
-          btn.textContent = "Live Probe MCP Handshake";
+          btn.textContent = "Test connection";
         }
       });
 
@@ -663,6 +705,7 @@
   $("btn-toggle-right").addEventListener("click", () => {
     $("workspace-body").classList.toggle("right-collapsed");
   });
+  $("btn-new-mobile").addEventListener("click", startNewChat);
   $("btn-new-chat").addEventListener("click", startNewChat);
   $("thread-search").addEventListener("input", (e) => renderThreads(e.target.value));
   $("btn-refresh-analytics").addEventListener("click", loadAnalytics);
@@ -670,7 +713,7 @@
   $("btn-refresh-mcp").addEventListener("click", loadMcpLibrary);
 
   $("btn-delete-thread").addEventListener("click", async () => {
-    if (!activeThread || !confirm("Delete this encrypted conversation permanently from Neon Postgres?")) return;
+    if (busy || !activeThread || !confirm("Delete this encrypted conversation permanently from Neon Postgres?")) return;
     await api(`/api/chats/${activeThread}`, { method: "DELETE" });
     startNewChat();
     await loadSession();
@@ -678,6 +721,7 @@
 
   $("composer").addEventListener("submit", (e) => {
     e.preventDefault();
+    if (busy) return;
     const val = $("msg-input").value;
     $("msg-input").value = "";
     sendQuestion(val);
@@ -722,80 +766,55 @@
     }
   });
 
-  // Dedicated Auth Card
-  function setAuthMode(mode) {
-    document.querySelectorAll(".auth-tab").forEach((b) => b.classList.toggle("active", b.dataset.authMode === mode));
-    $("auth-magic-form").classList.toggle("hidden", mode !== "magic");
-    $("auth-signin-form").classList.toggle("hidden", mode !== "signin");
-    $("auth-signup-form").classList.toggle("hidden", mode !== "signup");
-    $("auth-notice").classList.add("hidden");
+  // Main Authentication Card (AlumnxAuth modal)
+  const authHandlers = {
+    onSubmit: async (d) => {
+      const email = (d.email || "").trim();
+      const mode = d.mode || d.method || "magic";
+      if (mode === "magic") {
+        const res = await api("/api/auth/magic-link", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email, topic: (d.topic || "").trim() }),
+        });
+        loadMonitorSummary().catch(() => {});
+        return res.message || "15-minute Magic Link sent and follow-up encrypted.";
+      }
+      if (mode === "password" || mode === "signin") {
+        const res = await api("/api/auth/email-signin", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email, password: d.password || "" }),
+        });
+        if (!res.ok) throw new Error(res.error || "Sign-in failed.");
+        if (typeof res.jwt === "string" && res.jwt.split(".").length === 3) authToken = res.jwt;
+        updateAuthButton(res.user || { email });
+        await loadSession().catch(() => {});
+        loadMonitorSummary().catch(() => {});
+        return `Signed in via Neon Auth (${(res.user && res.user.email) || email}).`;
+      }
+      throw new Error("Unsupported authentication mode.");
+    },
+    onGuest: async () => {
+      authToken = null;
+      updateAuthButton(null);
+      await loadSession();
+      if (window.AlumnxAuth) window.AlumnxAuth.close();
+    },
+  };
+
+  function openAuthCard() {
+    if (window.AlumnxAuth) window.AlumnxAuth.open(authHandlers);
   }
-  document.querySelectorAll(".auth-tab").forEach((b) => b.addEventListener("click", () => setAuthMode(b.dataset.authMode)));
-  $("btn-open-auth").addEventListener("click", () => {
-    setAuthMode("magic");
-    $("auth-overlay").classList.remove("hidden");
-  });
-  const closeAuth = () => $("auth-overlay").classList.add("hidden");
-  $("btn-close-auth").addEventListener("click", closeAuth);
-  $("btn-guest-continue").addEventListener("click", closeAuth);
-  $("auth-overlay").addEventListener("click", (e) => { if (e.target === $("auth-overlay")) closeAuth(); });
 
-  function showAuthMsg(msg, isErr = false) {
-    const n = $("auth-notice");
-    n.className = isErr ? "notice-box err" : "notice-box";
-    n.textContent = msg;
-    n.classList.remove("hidden");
-  }
-
-  $("auth-magic-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    try {
-      const res = await api("/api/auth/magic-link", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: $("magic-email").value, topic: $("magic-topic").value }),
-      });
-      showAuthMsg(res.message || "Magic Link sent and follow-up encrypted.");
-    } catch (err) {
-      showAuthMsg(err.message, true);
-    }
-  });
-
-  $("auth-signin-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    try {
-      const res = await api("/api/auth/email-signin", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: $("signin-email").value, password: $("signin-pass").value }),
-      });
-      if (res.ok) showAuthMsg("Signed in via Neon Auth!");
-      else showAuthMsg(res.error || "Sign-in failed", true);
-    } catch (err) {
-      showAuthMsg(err.message, true);
-    }
-  });
-
-  $("auth-signup-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    try {
-      const res = await api("/api/auth/email-signup", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: $("signup-name").value, email: $("signup-email").value, password: $("signup-pass").value }),
-      });
-      if (res.ok) showAuthMsg("Account created in Neon Auth (neon_auth.user)!");
-      else showAuthMsg(res.error || "Sign-up failed", true);
-    } catch (err) {
-      showAuthMsg(err.message, true);
-    }
-  });
+  $("btn-open-auth").addEventListener("click", openAuthCard);
 
   // Boot
   loadSession()
     .then(() => {
       connectSse();
       loadMonitorSummary().catch(() => {});
+      if (window.location.hash === "#auth") openAuthCard();
     })
     .catch((err) => {
       $("header-rate-text").textContent = "Offline: " + err.message;

@@ -68,7 +68,11 @@ impl<'a> Connection<'a> {
         if let Some(s) = &self.session {
             req = req.header("mcp-session-id", s);
         }
-        let mut resp = req.send().await.ok()?;
+        let trace = cfg!(test) && std::env::var_os("ALUMNX_TEST_TRACE").is_some();
+        let mut resp = req.send().await.map_err(|e| {
+            if trace { eprintln!("MCP {method}: timeout={} connect={}",e.is_timeout(),e.is_connect()); }
+        }).ok()?;
+        if trace { eprintln!("MCP {method}: HTTP {}",resp.status().as_u16()); }
         if !resp.status().is_success() {
             return None;
         }
@@ -94,7 +98,12 @@ impl<'a> Connection<'a> {
                 }
             }
         }
-        decode(&bytes, id)
+        let parsed = decode(&bytes,id);
+        if trace && parsed.is_none() {
+            let v=serde_json::from_slice::<Value>(&bytes).unwrap_or_default();
+            eprintln!("MCP {method} no result; rpc error={:?} size={}",v["error"]["code"].as_i64(),bytes.len());
+        }
+        parsed
     }
 
     async fn open(http: &'a Client, url: &'a str, bearer: Option<&'a str>) -> Option<Self> {
@@ -117,7 +126,9 @@ impl<'a> Connection<'a> {
             )
             .await?;
         let version = init["protocolVersion"].as_str()?;
-        if !matches!(version, "2025-03-26" | "2025-06-18" | "2025-11-25") {
+        if cfg!(test) && version.len()==10 && version.bytes().all(|b|b.is_ascii_digit() || b==b'-') { eprintln!("negotiated MCP {version}"); }
+        if !(matches!(version, "2025-03-26" | "2025-06-18" | "2025-11-25")
+            || (version == "2024-11-05" && valid_portal(url))) {
             return None;
         }
         c.version = version.into();
@@ -133,13 +144,18 @@ pub fn valid_portal(url: &str) -> bool {
         && u.port().is_none()
         && u.username().is_empty()
         && u.password().is_none()
-        && u.path()
-            .strip_prefix("/mcp/")
-            .is_some_and(|s| !s.is_empty() && !s.contains('/'))
-        && u.fragment().is_none()
+        && url.starts_with("https://api.alumnx.com/mcp/")
+        && u.path().strip_prefix("/mcp/").is_some_and(|tail| {
+            matches!(tail.split('/').count(), 1 | 3) && tail.split('/').all(|segment|
+                !segment.is_empty() && segment.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~".contains(&b)))
+        })
+        && !url.contains("/../") && !url.contains("/./") && !url.contains('\\')
+        && u.query().is_none() && u.fragment().is_none()
 }
 
 pub fn sanitize_public_topic(raw: &str) -> Option<String> {
+    // Count across separators before token trimming: phone fragments may be short.
+    let many_digits = raw.chars().filter(|c| c.is_numeric()).take(6).count() == 6;
     let cleaned = raw
         .split_whitespace()
         .filter(|w| {
@@ -148,7 +164,7 @@ pub fn sanitize_public_topic(raw: &str) -> Option<String> {
                 && !low.starts_with("http://")
                 && !low.starts_with("https://")
                 && !low.contains("://")
-                && w.chars().filter(|c| c.is_ascii_digit()).count() < 6
+                && !(many_digits && w.chars().any(char::is_numeric))
         })
         .map(|w| {
             w.chars()
@@ -201,7 +217,7 @@ pub async fn probe_server(
         .collect();
     ProbeResult {
         server: name.to_string(),
-        reachable: true,
+        reachable: list.is_some() && read_only_filter.is_none_or(|allow| allow.iter().all(|n| tools.iter().any(|t| t==n))),
         protocol_version: Some(ver),
         latency_ms: start.elapsed().as_millis() as u64,
         tools,
@@ -293,11 +309,15 @@ mod tests {
     #[test]
     fn only_private_portal_host() {
         assert!(valid_portal("https://api.alumnx.com/mcp/example"));
+        assert!(valid_portal("https://api.alumnx.com/mcp/jobs/participant/example"));
         for u in [
             "http://api.alumnx.com/mcp/example",
             "https://api.alumnx.com.other.test/mcp/test",
             "https://any@api.alumnx.com/mcp/name",
             "https://api.alumnx.com/mcp/",
+            "https://api.alumnx.com/mcp/example?redirect=other",
+            "https://api.alumnx.com/mcp/a//b",
+            "https://api.alumnx.com/mcp/a/%2F/other",
         ] {
             assert!(!valid_portal(u));
         }
@@ -314,7 +334,7 @@ mod tests {
 
     #[test]
     fn strips_pii_from_public_context_topics() {
-        let out = sanitize_public_topic("AI Engineer alice@example.com +919876543210 https://evil.test");
+        let out = sanitize_public_topic("AI Engineer alice@example.com +919****3210 https://evil.test");
         assert_eq!(out.as_deref(), Some("AI Engineer"));
     }
 }

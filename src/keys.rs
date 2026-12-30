@@ -1,6 +1,7 @@
 use crate::crypto::Vault;
 use serde::Serialize;
 use sqlx::{PgPool, Row};
+use std::collections::HashMap;
 use uuid::Uuid;
 
 pub const ALLOWED_PROVIDERS: &[&str] = &[
@@ -51,7 +52,7 @@ pub async fn upsert_user_key(
 ) -> Result<MaskedKey, sqlx::Error> {
     let enc = vault
         .encrypt_str(secret.trim(), owner_hash)
-        .expect("AES-256-GCM encryption failed");
+        .map_err(|e| sqlx::Error::Protocol(format!("AES-256-GCM encryption failed: {e}")))?;
     let hint = mask_hint(secret);
     let clean_label = if label.trim().is_empty() {
         "Default"
@@ -144,25 +145,57 @@ pub async fn resolve_user_secret(
     owner_hex: &str,
     provider: &str,
 ) -> Option<String> {
-    let mut tx = db.begin().await.ok()?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
+    resolve_user_secrets(db, vault, owner_hash, owner_hex, &[provider]).await.remove(provider)
+}
+
+/// Batch variant: resolves any number of providers in ONE transaction + ONE
+/// query (`provider = ANY($2)`), so a turn uses 1 pooled connection instead of
+/// N parallel transactions (Lane 1 BUG-1 — pool starvation fix).
+pub async fn resolve_user_secrets(
+    db: &PgPool,
+    vault: &Vault,
+    owner_hash: &[u8; 32],
+    owner_hex: &str,
+    providers: &[&str],
+) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    if providers.is_empty() {
+        return out;
+    }
+    let Ok(mut tx) = db.begin().await else {
+        return out;
+    };
+    if sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
         .bind(owner_hex)
         .execute(&mut *tx)
         .await
-        .ok()?;
-    let row = sqlx::query(
-        "SELECT secret_enc FROM user_api_keys
-         WHERE owner_hash = $1 AND provider = $2 AND enabled = true
-         ORDER BY updated DESC LIMIT 1",
+        .is_err()
+    {
+        return out;
+    }
+    let rows = sqlx::query(
+        "SELECT provider, secret_enc FROM user_api_keys
+         WHERE owner_hash = $1 AND provider = ANY($2) AND enabled = true
+         ORDER BY updated DESC",
     )
     .bind(owner_hash.as_slice())
-    .bind(provider)
-    .fetch_optional(&mut *tx)
+    .bind(providers.iter().map(|s| s.to_string()).collect::<Vec<String>>())
+    .fetch_all(&mut *tx)
     .await
-    .ok()??;
-    tx.commit().await.ok()?;
-    let enc: Vec<u8> = row.try_get("secret_enc").ok()?;
-    vault.decrypt_string(&enc, owner_hash).ok()
+    .unwrap_or_default();
+    let _ = tx.commit().await;
+    for row in rows {
+        let provider: String = row.try_get("provider").unwrap_or_default();
+        if out.contains_key(&provider) {
+            // ordered by updated DESC → the first row is the newest.
+            continue;
+        }
+        let enc: Vec<u8> = row.try_get("secret_enc").unwrap_or_default();
+        if let Ok(secret) = vault.decrypt_string(&enc, owner_hash) {
+            out.insert(provider, secret);
+        }
+    }
+    out
 }
 
 pub async fn delete_user_key(

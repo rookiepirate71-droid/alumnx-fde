@@ -180,8 +180,19 @@ impl NeonAuth {
             .await
             .map_err(|_| "Could not reach Neon Auth endpoint.".to_string())?;
         let status = resp.status();
-        let data = resp.json::<Value>().await.unwrap_or_default();
+        let jwt = resp
+            .headers()
+            .get("set-auth-jwt")
+            .and_then(|v| v.to_str().ok())
+            .filter(|s| s.split('.').count() == 3)
+            .map(str::to_owned);
+        let mut data = resp.json::<Value>().await.unwrap_or_default();
         if status.is_success() {
+            if let Some(tok) = jwt {
+                if let Some(obj) = data.as_object_mut() {
+                    obj.insert("jwt".into(), json!(tok));
+                }
+            }
             Ok(data)
         } else {
             let msg = data["message"]

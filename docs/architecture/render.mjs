@@ -63,27 +63,27 @@ const INSPECTOR_DATA = {
   "node-user": {
     kind: "Client Actor",
     title: "User / Candidate",
-    file: "Browser SPA · Zero Login Wall",
+    file: "Browser SPA · Guest access",
     scopes: ["all", "chat", "resume", "auth", "analytics", "public"],
     summary: "Interacts through a responsive WhatsApp-style web app without a mandatory login wall; optional Neon Auth sign-in unlocks cross-device sync and email follow-ups.",
-    privacy: "HTTPS TLS 1.3 in transit; zero third-party ad trackers; optional email identity stored only in Neon Auth if explicitly opted in.",
+    privacy: "HTTPS TLS in transit; zero third-party ad trackers; optional email identity stored only in Neon Auth if explicitly opted in.",
     citations: ["[2] Participant Guide — General Requirements"],
   },
   "node-ui": {
     kind: "Scope 1, 2 & 3 Frontend",
-    title: "WhatsApp-Style Web UI",
+    title: "Alumnx web workspace",
     file: "web/index.html · web/app.js · web/app.css",
     scopes: ["all", "chat", "resume", "auth", "analytics"],
-    summary: "Replicates a clean WhatsApp chat interface with persistent multi-turn thread history, inline PDF/DOCX resume upload, grounded KB citation links, and explicit per-message ratings (Happy / Neutral / Unhappy).",
+    summary: "Browser workspace with persistent multi-turn thread history, inline PDF/DOCX resume upload, grounded KB citation links, explicit per-message ratings (Happy / Neutral / Unhappy), an AlumnxAuth modal (/alumnx-loop.mp4 brand video · Magic Link + Password + Guest), a non-invasive Proof Drawer that shows the cited KB passage in-app, and a 90-second interactive tour.",
     privacy: "Same-origin X-Alumnx CSRF header, strict CSP (default-src 'self', frame-ancestors 'none'), no sensitive secrets in browser storage.",
     citations: ["[1] Alumnx Knowledge Base", "[2] Participant Guide — Scopes 1–3"],
   },
   "node-neon-auth": {
     kind: "Identity & Email Follow-Ups",
     title: "Neon Auth (Managed Better Auth)",
-    file: "src/auth.rs · neon_auth.\"user\" + jwks (br-wispy-queen-br98p6oe)",
+    file: "src/auth.rs · neon_auth.\"user\" + jwks",
     scopes: ["all", "auth"],
-    summary: "Provisioned Managed Better Auth on Neon Postgres 18 with Email OTP, 15-minute Magic Links (shared SMTP auth@mail.myneon.app), Google OAuth, and EdDSA (Ed25519) JWKS verification in src/auth.rs. Powers optional email follow-ups (/api/auth/magic-link) and cross-device sync while keeping anonymous guest mode frictionless.",
+    summary: "Provisioned Managed Better Auth on Neon Postgres 18 (Lakebase) with 15-minute Magic Links (shared SMTP auth@mail.myneon.app), email/password sign-in and sign-up, Google OAuth advertised in /api/auth/config, and EdDSA (Ed25519) JWKS verification in src/auth.rs. Powers the AlumnxAuth modal (/alumnx-loop.mp4) · Magic Link + Password + Guest, optional email follow-ups (/api/auth/magic-link) and cross-device sync while keeping anonymous guest mode frictionless.",
     privacy: "JWT verified via EdDSA JWKS (ed25519-dalek); follow-up emails and topics encrypted with AES-256-GCM (email_enc, topic_enc) inside follow_ups with Postgres RLS.",
     citations: ["[4] Neon Auth (Managed Better Auth) — Live Endpoint"],
   },
@@ -101,7 +101,7 @@ const INSPECTOR_DATA = {
     title: "Session, CSRF & Crypto Guard",
     file: "src/main.rs :: protect() · src/crypto.rs (AES-256-GCM)",
     scopes: ["all", "chat", "resume", "auth", "analytics"],
-    summary: "Enforces HttpOnly SameSite=Strict UUIDv4 cookies (or verified Neon Auth EdDSA JWT), Origin/Sec-Fetch-Site CSRF protection, CSP/nosniff/no-store headers, 12 req/min per-session rate limit, and AES-256-GCM field encryption.",
+    summary: "Enforces HttpOnly SameSite=Strict UUIDv4 cookies (or verified Neon Auth EdDSA JWT), Origin/Sec-Fetch-Site CSRF protection, CSP/nosniff/no-store headers, a 20 req/min per-owner and 400,000-token sliding-window budget, and AES-256-GCM field encryption.",
     privacy: "SHA-256(uuid) owner_hash isolates browser sessions in SQL; AES-256-GCM encrypts stored question_enc, reply_enc, email_enc, and topic_enc with unique 96-bit nonces and owner_hash AAD.",
     citations: ["[2] Evaluation — Cost & Security (10 pts)", "[4] Neon VerifyFull TLS"],
   },
@@ -110,17 +110,17 @@ const INSPECTOR_DATA = {
     title: "Rust Agent Orchestrator",
     file: "src/main.rs · src/agent.rs · src/jobs.rs (Axum 0.8 + Tokio)",
     scopes: ["all", "chat", "resume", "auth", "analytics", "public"],
-    summary: "Central coordinator with Semaphore(6) backpressure. Decrypts the last 5 turns for multi-turn context, runs Answer Selection (Neon AI Gateway or GEMINI_API_KEY drop-in) and AI Sentiment concurrently via tokio::join!, and enforces strict routing boundaries across KB chat, resume matching, and public web MCP tools.",
-    privacy: "Hard data-flow firewall: chat text and resume profiles never cross into Exa or Context.dev public MCP calls.",
+    summary: "Routes hosted or loopback inference, grounded facts, job searches and file uploads. A bounded context is read from the current owner’s conversation. A normal question runs answer selection and sentiment concurrently.",
+    privacy: "Public search accepts a filtered topic. Candidate files and conversation history are outside that route.",
     citations: ["[2] Participant Guide", "[7] Native Rust Benchmark (95 ms)"],
   },
   "node-parser": {
-    kind: "Scope 2 Zero-PII Enclave",
+    kind: "Scope 2 · Résumé extraction",
     title: "In-Memory Resume Parser",
     file: "src/resume.rs (pdftotext + quick-xml ZIP)",
     scopes: ["all", "resume"],
     summary: "Parses PDF (up to 4 MB via env-cleared pdftotext subprocess with 6 s timeout & 256 KB stdout cap) and DOCX (ZIP-bomb & VBA macro guards, DOCTYPE rejection) entirely in RAM. Extracts only canonical skills, years of experience, and degrees.",
-    privacy: "Zero-PII guarantee: candidate names, emails, phone numbers, and raw uploaded file bytes are discarded in memory and never stored in Postgres, logs, or external requests.",
+    privacy: "The uploaded bytes are processed in memory. The candidate profile and returned links are part of the encrypted reply. Job search gets a structured query, not the original document.",
     citations: ["[2] Rule 7 — Resume Safety & Privacy"],
   },
   "node-ranker": {
@@ -129,16 +129,16 @@ const INSPECTOR_DATA = {
     file: "src/rank.rs :: fit() · bench/compare.py",
     scopes: ["all", "resume"],
     summary: "Goes beyond raw MCP search_jobs_by_resume output by scoring skill overlap and experience gaps deterministically: (100 * matched / listed) - min(missing_years * 8, 50), surfacing transparent fit scores, matched skills, and missing gaps.",
-    privacy: "Runs locally in native Rust (95 ms median over 20M scores vs 100 ms Blood, 144 ms FTLC C++, 145 ms GCC C++).",
+    privacy: "Skill matches contribute to the score. Missing experience reduces it. Listings without recognized skills have no fit percentage.",
     citations: ["[2] Scope 2 — Ranking Beyond Raw MCP", "[7] Native Scoring Benchmark"],
   },
   "node-gateway": {
     kind: "AI Inference Plane",
-    title: "Neon AI Gateway (Dual-Model + Gemini Credits Slot)",
-    file: "src/agent.rs :: infer() · check_rates()",
+    title: "Inference: local Qwen3, guarded gateway or optional Gemini",
+    file: "src/agent.rs :: answer() · sentiment() · check_rates()",
     scopes: ["all", "chat", "analytics"],
-    summary: "Live OpenAI-compatible gateway on branch br-wispy-queen-br98p6oe running deepseek-v4-1-flash-1214-fast ($0.00/1M) for KB fact selection + openjev-qwen35-4b ($0.042/1M input) via /typesafe/v1/systemone for parallel AI sentiment. Provider-agnostic slot lets Alumnx Gemini API credits plug right in.",
-    privacy: "Startup rate check verifies live catalog pricing on neon.com/models.json before serving traffic; API tokens kept strictly in server env.",
+    summary: "Three inference lanes: local Qwen3-1.7B via llama.cpp when LOCAL_LLM_PORT is set; a Neon gateway model only when both configured models are verified $0/$0 at startup (the gate fails closed on current prices); optional Gemini 2.5 Flash ($0.30/$2.50 per 1M) when a server or BYOK key is provided; deterministic lexical-kb-v1 retrieval + lexicon-v1 sentiment answer when inference is unavailable. Answer selection returns evidence IDs for a curated response; sentiment is an independent classification on the same lane.",
+    privacy: "Neon inference is skipped when the prices checked at startup are missing or nonzero. Optional provider keys have separate billing. Local inference is not a guarantee of free hosting.",
     citations: ["[4] Neon AI Gateway & Catalog Rates"],
   },
   "node-kb": {
@@ -146,8 +146,8 @@ const INSPECTOR_DATA = {
     title: "Alumnx Curated Knowledge Base",
     file: "knowledge.json (54 Verified Facts)",
     scopes: ["all", "chat"],
-    summary: "Compiled directly from Alumnx's official Knowledge Base and updated Company Overview / Participant Guide. The LLM only returns 1–3 Fact IDs; the Rust server renders verified text with #heading= deep links, flags the Dec 28/29 date discrepancy, and abstains cleanly to support@alumnx.com on misses.",
-    privacy: "Zero free-form hallucination on fees, dates, or placement claims; treats all user input as untrusted data against prompt injection.",
+    summary: "Compiled directly from Alumnx's official Knowledge Base and updated Company Overview / Participant Guide. The LLM only returns 1–3 Fact IDs; the Rust server renders verified text with #heading= deep links, flags the Dec 28/29 start and 6 vs 7 Jan results discrepancy, and abstains cleanly to support@alumnx.com on misses.",
+    privacy: "Rust resolves valid identifiers to reviewed answers. A wrong identifier can still select the wrong answer; links make that visible.",
     citations: ["[1] Alumnx Official KB Doc", "[2] Participant Guide Doc"],
   },
   "node-alumnx-mcp": {
@@ -155,9 +155,9 @@ const INSPECTOR_DATA = {
     title: "Alumnx Jobs MCP Portal",
     file: "src/mcp.rs :: job_search() · valid_portal()",
     scopes: ["all", "resume"],
-    summary: "Connects over MCP Streamable HTTP (protocol 2025-06-18) to https://api.alumnx.com/mcp/<personal_id>. Dynamically validates tool schemas and invokes ONLY search_jobs_by_resume and search_jobs_by_keyword.",
+    summary: "Validates the negotiated protocol, pins the Alumnx host and permits two read-only searches: search_jobs_by_resume and search_jobs_by_keyword. The personalized connection stays on the server.",
     privacy: "Host strictly pinned to api.alumnx.com (blocks SSRF/redirects); post_job is completely unreachable by code whitelist; receives only extracted non-PII skill profile.",
-    citations: ["[2] MCP Quick Guide", "[3] MCP Spec 2025-06-18"],
+    citations: ["[2] MCP Quick Guide", "[3] MCP negotiation"],
   },
   "node-exa-mcp": {
     kind: "Dedicated Public Tool #1",
@@ -171,19 +171,19 @@ const INSPECTOR_DATA = {
   "node-context-mcp": {
     kind: "Dedicated Public Tool #2",
     title: "Context.dev MCP (Live Market Context)",
-    file: "https://mcp.context.dev/mcp · OAuth 2.1 PKCE",
+    file: "https://mcp.context.dev/mcp · protected endpoint",
     scopes: ["all", "public", "resume"],
-    summary: "Separately routed OAuth 2.1 MCP server (search, scrape, answer, map) dedicated to enriching public career/role context (e.g., public company overview or skill-demand references for matched job titles).",
-    privacy: "Receives strictly sanitized public role/company keywords ONLY — never private conversations, user emails, or resume files.",
+    summary: "A separate MCP search service dedicated to enriching public career/role context (e.g., public company overview or skill-demand references for matched job titles).",
+    privacy: "Receives a filtered topic, not the uploaded file. Keep personal information out of public searches.",
     citations: ["[6] Context.dev MCP — Live Web & OAuth 2.1"],
   },
   "node-postgres": {
     kind: "Encrypted Persistence Layer",
-    title: "Neon Lakebase Postgres 18 (Encrypted Vault)",
-    file: "schema.sql · dark-wave-72648751 · aws-ap-southeast-1",
+    title: "Neon Postgres 18 (Lakebase) — Encrypted Vault",
+    file: "schema.sql · Neon Postgres 18 (RLS + FORCE RLS)",
     scopes: ["all", "chat", "auth", "analytics"],
-    summary: "Live Scale-plan Postgres 18 cluster (0.25–2 CU autoscale, suspend_timeout=-1 always-on, zero cold start). Stores encrypted turns, neon_auth.users_sync, and encrypted email follow-up queues with VerifyFull TLS and REVOKE ALL FROM PUBLIC.",
-    privacy: "Double encryption: AES-256-GCM application-level ciphertext + Neon storage AES-256 + SHA-256(uuid) owner_hash + Postgres RLS.",
+    summary: "Neon Postgres persists scoped conversations, per-turn feedback, encrypted credential records and API events. Database billing is independent of model usage.",
+    privacy: "Double encryption: AES-256-GCM application-level ciphertext + Neon storage AES-256 + SHA-256(uuid) owner_hash + Postgres RLS with FORCE ROW LEVEL SECURITY.",
     citations: ["[4] Neon Scale Plan & Postgres 18"],
   },
   "node-ledger": {
@@ -191,9 +191,9 @@ const INSPECTOR_DATA = {
     title: "Stage-Wise Token, Cost & Dual-Sentiment Ledger",
     file: "turns.stages (JSONB) · turns.feedback vs turns.sentiment",
     scopes: ["all", "chat", "analytics"],
-    summary: "Captures exact gateway usage metadata per stage (Answer Selection prompt/completion tokens + ms; Sentiment input/output tokens + nano_usd) for query-level and conversation-level totals, while keeping explicit Human Feedback strictly distinct from AI-Evaluated Sentiment.",
-    privacy: "Zero estimated guesswork; aggregates cleanly inside SQL without exposing cross-session data.",
-    citations: ["[2] Scope 1 & Scope 3 Metering Specs", "[4] Neon Gateway Usage Schema"],
+    summary: "Each stage exposes its returned input and output token counts. Query and thread views include estimated model costs, latency and ratings where available.",
+    privacy: "The analytics endpoint is scoped to the current user. An unanswered survey remains unrated.",
+    citations: ["[2] Scope 1 & Scope 3 Metering Specs", "[4] Model usage"],
   },
 };
 
@@ -307,8 +307,22 @@ function zoneBox({ x, y, w, h, label, pillW, pillX = null, dark = false, dashed 
   `;
 }
 
+// Project workflow sits outside the application trust boundary. No runtime edge.
+const workflow = [
+  ['Hermes Kanban','Work assignment and review','Dependencies · retries · release checks','Advanced delegation · route ledger','DeepSeek Flash 4.1 · GPT-6.3 Astra','The dispatcher scheduled implementation and review tasks. The route ledger records evidence from runs. The final documentation and film pass runs serially without workers.'],
+  ['SiYuan','Shared workspace','Native Kanban · report pages','MCP · local kernel · board updates','Task IDs link to engineering evidence','The shared notebook keeps status, test reports and handoffs. Hermes owns scheduling. A notebook update does not execute a task.'],
+  ['message-layer 1.4.0','Agent communication','REST · WebSocket · MCP (14 tools)','Actors · channels · threaded replies','Local server · bearer identity','An authenticated loopback service lets the operator and agents exchange task messages. It is independent of the candidate chat and the live SSE monitor.'],
+  ['Neon Postgres 18','Separate messaging project','Messages · cursors · audit history','0.25 CU · 60 s idle suspension','PGlite used for local bring-up','The messaging server uses its own Postgres database. Restart and suspend/resume tests checked durability. The organization shares billing, not application tables.'],
+  ['Release and film','Independent checks and capture','Cargo · Chrome · Playwright','BloodGrip · Blender · Voyager L4','Bloodshot · FFmpeg · ffprobe','Release checks exercise the Rust binary. Only staged sample data and reviewed screens belong in the demo. Film tools are not dependencies of the running assistant.']
+];
+const workflowCards = workflow.map(([title,sub,a,b,c,summary],i)=>{
+  const id = 'engineering-'+i;
+  INSPECTOR_DATA[id]={title,kind:'Engineering only',file:sub,scopes:['all','build'],summary,privacy:'No access required from the chat request path. Keep credentials and user content out of engineering reports.',citations:['[8] Engineering guide']};
+  return card({id,x:32+i*378,y:852,w:344,h:148,title,sub,lines:[a,b,c],badge:['01 · Coordination','02 · Shared notes','03 · Team messages','04 · Durable storage','05 · Delivery'][i]});
+}).join('');
+
 const diagramSvg = `
-<svg id="arch-svg" viewBox="0 0 1920 820" width="1920" height="820" xmlns="http://www.w3.org/2000/svg">
+<svg id="arch-svg" viewBox="0 0 1920 1024" width="1920" height="1024" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <pattern id="dotgrid" width="20" height="20" patternUnits="userSpaceOnUse">
       <circle cx="1" cy="1" r="0.8" fill="#e4e4e7"/>
@@ -324,12 +338,12 @@ const diagramSvg = `
     </filter>
   </defs>
 
-  <rect width="1920" height="820" fill="#ffffff"/>
-  <rect width="1920" height="820" fill="url(#dotgrid)"/>
+  <rect width="1920" height="1024" fill="#ffffff"/>
+  <rect width="1920" height="1024" fill="url(#dotgrid)"/>
 
   <!-- ==================== 5 NON-OVERLAPPING ZONES ==================== -->
   ${zoneBox({ x: 14, y: 24, w: 288, h: 780, label: "01 · CLIENT & IDENTITY", pillW: 170, dark: false })}
-  ${zoneBox({ x: 344, y: 198, w: 1192, h: 210, label: "02 · RUST + AXUM ENCLAVE (AES-256-GCM & ZERO-PII)", pillW: 356, dark: true })}
+  ${zoneBox({ x: 344, y: 198, w: 1192, h: 210, label: "02 · RUST + AXUM ENCLAVE (AES-256-GCM & ACCESS CONTROL)", pillW: 356, dark: true })}
   ${zoneBox({ x: 664, y: 24, w: 1242, h: 146, label: "03 · AI INFERENCE GATEWAY & CURATED KNOWLEDGE BASE [1][2][4]", pillW: 416, dark: false })}
   ${zoneBox({ x: 1578, y: 198, w: 328, h: 606, label: "04 · ISOLATED MCP SERVERS [3][5][6]", pillW: 244, dark: false })}
   ${zoneBox({ x: 344, y: 584, w: 1192, h: 220, label: "05 · NEON LAKEBASE POSTGRES 18 — ENCRYPTED VAULT & METERING [4]", pillW: 436, pillX: 988, dark: false })}
@@ -345,10 +359,10 @@ const diagramSvg = `
     <!-- (3) Guard -> Rust Agent Orchestrator -->
     ${edgePath("M 598 300 L 662 300", { scopes: "all chat resume auth analytics", width: 2.1 })}
 
-    <!-- (4) Orchestrator <-> Neon AI Gateway -->
+    <!-- (4) Orchestrator <-> Inference -->
     ${edgePath("M 800 214 L 800 158", { scopes: "all chat analytics", width: 2.0, bidir: true })}
 
-    <!-- (5) Neon AI Gateway -> Alumnx Curated KB -->
+    <!-- (5) Inference -> Alumnx Curated KB -->
     ${edgePath("M 1296 99 L 1366 99", { scopes: "all chat" })}
 
     <!-- (6) Orchestrator -> In-Memory Resume Parser -->
@@ -369,7 +383,7 @@ const diagramSvg = `
     <!-- (10) Orchestrator -> Neon Lakebase Postgres 18 (Encrypted Write) -->
     ${edgePath("M 730 386 L 730 608", { scopes: "all chat auth analytics", width: 2.0 })}
 
-    <!-- (11) WhatsApp UI <-> Neon Auth (Email OTP / Magic Link / Follow-up Opt-In) -->
+    <!-- (11) WhatsApp UI <-> Neon Auth (Magic Link / Email-Password / Google OAuth / Guest / Follow-up Opt-In) -->
     ${edgePath("M 157 386 L 157 426", { scopes: "all auth", width: 1.8, bidir: true })}
 
     <!-- (12) Neon Auth -> Neon Lakebase Postgres 18 (neon_auth.users_sync + RLS + Follow-up Queue) -->
@@ -390,32 +404,33 @@ const diagramSvg = `
     title: "User / Candidate",
     sub: "Web Browser · Instant Access",
     lines: ["Chat, PDF/DOCX, opt-in email"],
-    badge: "TLS 1.3 · Zero Login Wall",
+    badge: "TLS · Guest access",
     iconElements: [userIcon],
   })}
 
   ${card({
     id: "node-ui",
     x: 32, y: 214, w: 250, h: 170,
-    title: "Alumnx Studio Web UI",
+    title: "Alumnx Chat interface",
     sub: "Chat · MCP Lib · BYOK Vault",
     lines: [
-      "• Grounded chat + 3D Studio UI",
-      "• Dedicated Neon Auth card",
+      "• Cited answers + follow-ups",
+      "• AlumnxAuth modal · Proof Drawer",
+      "• 90-second interactive tour",
       "• Key Vault + MCP Probe UI",
     ],
-    badge: "web/* · Blender 5.3 + Bloodshot",
-    iconElements: [(x, y, s) => brandSvg("whatsapp", "25D366", s, x, y)],
+    badge: "web/* · Chat & analytics",
+    iconElements: [(x, y, s) => brandSvg("html5", "E34F26", s, x, y)],
   })}
 
   ${card({
     id: "node-neon-auth",
     x: 32, y: 430, w: 250, h: 132,
     title: "Neon Auth [4]",
-    sub: "Managed Better Auth · Live",
+    sub: "Managed Better Auth · Guest",
     lines: [
-      "• Magic Link & Email/Password",
-      "• Encrypted follow-ups & sync",
+      "• Magic Link + Password + Guest",
+      "• /alumnx-loop.mp4 modal video",
     ],
     badge: "src/auth.rs · EdDSA JWKS",
     iconElements: [
@@ -447,7 +462,7 @@ const diagramSvg = `
     lines: [
       "• 20 RPM + 400k token window",
       "• AES-256-GCM + owner_hash AAD",
-      "• Server-only keys + BYOK RAM",
+      "• Burst limits → 429 + Retry-After",
     ],
     badge: "ratelimit.rs · crypto.rs · keys.rs",
     iconElements: [shieldLockIcon],
@@ -461,7 +476,7 @@ const diagramSvg = `
     lines: [
       "• Last 5 turns · Sem(8) cap",
       "• tokio::join!(Answer, Mood)",
-      "• Auto-fallback + PII firewall",
+      "• 5 s queue timeout → HTTP 503",
     ],
     badge: "main.rs · agent.rs · jobs.rs",
     badgeDark: true,
@@ -473,13 +488,13 @@ const diagramSvg = `
     id: "node-parser",
     x: 982, y: 214, w: 234, h: 172,
     title: "In-Memory Parser",
-    sub: "Zero-PII Resume Enclave",
+    sub: "In-memory résumé parsing",
     lines: [
       "• PDF: pdftotext (env_clear)",
       "• DOCX: quick-xml + ZIP guard",
       "• Skills, years, degrees ONLY",
     ],
-    badge: "src/resume.rs · 0 PII Stored",
+    badge: "src/resume.rs · No raw file",
     iconElements: [pdfDocxIcon],
   })}
 
@@ -491,7 +506,7 @@ const diagramSvg = `
     lines: [
       "• (100*m/listed) - exp gap",
       "• Caps seniority penalty -50",
-      "• 95 ms / 20M scores (live)",
+      "• Matched skills + gaps",
     ],
     badge: "src/rank.rs · src/jobs.rs",
     iconElements: [(x, y, s) => brandSvg("rust", "000000", s, x, y)],
@@ -501,15 +516,14 @@ const diagramSvg = `
   ${card({
     id: "node-gateway",
     x: 684, y: 44, w: 612, h: 112,
-    title: "Neon AI Gateway — Free DeepSeek Primary + Fallbacks + BYOK Gemini [4]",
-    sub: "Living Agent $0.00/1M Verified at Startup · 400k Token Sliding Budget",
+    title: "Evidence selection and sentiment classification [4]",
+    sub: "Local Qwen3-1.7B · BYOK Gemini · zero-rate gateway · lexical-kb-v1 fallback",
     lines: [
-      "• Primary Answer + Mood: deepseek-v4-1-flash-1214-fast ($0/1M, 393k out)",
-      "• Fallback Chain: kimi-k3-1-pro-fast ($0/1M) -> local lexical KB · BYOK Gemini ready",
+      "• Local Qwen3-1.7B (LOCAL_LLM_PORT) · Gemini 2.5 Flash (key/BYOK) · $0-only gateway gate",
+      "• Resolve known IDs to reviewed answers; no evidence → handoff · lexical-kb-v1 fallback",
     ],
     iconElements: [
       (x, y, s) => brandSvg("neon", "00C982", s, x, y),
-      (x, y, s) => brandSvg("deepseek", "4D6BFE", s, x, y),
       (x, y, s) => brandSvg("google-gemini", "1A73E8", s, x, y),
     ],
   })}
@@ -518,7 +532,7 @@ const diagramSvg = `
     id: "node-kb",
     x: 1368, y: 44, w: 518, h: 112,
     title: "Alumnx Curated Knowledge Base [1]",
-    sub: "Compiled Grounding Store · Zero Free-Form Hallucination",
+    sub: "Compiled answers with source links",
     lines: [
       "• 54 verified Q&A facts (knowledge.json) w/ #heading= citations",
       "• Picks 1–3 Fact IDs or abstains -> support@alumnx.com",
@@ -531,9 +545,9 @@ const diagramSvg = `
     id: "node-alumnx-mcp",
     x: 1598, y: 214, w: 288, h: 172,
     title: "Alumnx Jobs MCP [3]",
-    sub: "api.alumnx.com/mcp/<id>",
+    sub: "Pinned host · read-only tools",
     lines: [
-      "• Streamable HTTP (2025-06-18)",
+      "• MCP · negotiated version",
       "• search_jobs_by_resume + keyword",
       "• Host pinned; post_job blocked",
     ],
@@ -551,7 +565,7 @@ const diagramSvg = `
       "• web_search_advanced_exa (live)",
       "• Domain-pinned: alumnx.com ONLY",
     ],
-    badge: "src/mcp.rs · src/jobs.rs · 0 PII",
+    badge: "src/mcp.rs · src/jobs.rs · Scoped",
     iconElements: [
       (x, y, s) => brandSvg("modelcontextprotocol", "111111", s, x, y),
       exaMarkIcon,
@@ -562,13 +576,13 @@ const diagramSvg = `
     id: "node-context-mcp",
     x: 1598, y: 612, w: 288, h: 174,
     title: "Context.dev MCP [6]",
-    sub: "Dedicated App · OAuth 2.1 / Key",
+    sub: "Dedicated App · API key",
     lines: [
       "• mcp.context.dev/mcp (2025-06-18)",
       "• Public role & company context",
-      "• PII-stripped titles ONLY",
+      "• Filtered topic · avoid identifiers",
     ],
-    badge: "src/mcp.rs · src/jobs.rs · 0 PII",
+    badge: "src/mcp.rs · src/jobs.rs · Scoped",
     iconElements: [
       (x, y, s) => brandSvg("modelcontextprotocol", "111111", s, x, y),
       contextDevIcon,
@@ -579,12 +593,12 @@ const diagramSvg = `
   ${card({
     id: "node-postgres",
     x: 364, y: 612, w: 552, h: 174,
-    title: "Neon Lakebase Postgres 18 — Encrypted Vault [4]",
-    sub: "Project dark-wave-72648751 · aws-ap-southeast-1 · VerifyFull TLS",
+    title: "Neon Postgres 18 (Lakebase) — Encrypted Vault [4]",
+    sub: "Scoped storage · VerifyFull TLS · RLS + FORCE RLS",
     lines: [
       "• AES-256-GCM: turns, follow_ups, & dedicated user_api_keys (BYOK) + AAD",
-      "• Live Audit: api_events + neon_auth.\"user\" · RLS Enabled · REVOKE PUBLIC",
-      "• 0.25–2 CU autoscale · Always-on (suspend=-1) · Server secrets env-only",
+      "• Live Audit: api_events + neon_auth.\"user\" · RLS + FORCE RLS · REVOKE PUBLIC",
+      "• SQLx: owner scope per transaction · 5 s pool wait · 120 s idle · 600 s lifetime",
     ],
     badge: "schema.sql · PgPoolOptions(max=6) · 4 RLS-Isolated Tables",
     iconElements: [
@@ -600,10 +614,10 @@ const diagramSvg = `
     sub: "Per-Query & Per-Thread Metering Inside turns.stages (JSONB)",
     lines: [
       "• Stage 1 (Answer): prompt/completion tokens, latency_ms, nano_usd",
-      "• Stage 2 (Sentiment): input/output tokens, latency_ms, exact nano_usd",
+      "• Stage 2 (Sentiment): input/output tokens, latency_ms, nano_usd (0 when zero-rated)",
       "• Strict Split: Human Rating (turns.feedback) vs AI Inferred (turns.sentiment)",
     ],
-    badge: "Exact Gateway Usage · Per-Query & Conversation Totals",
+    badge: "Model Usage · Per-Query & Conversation Totals",
     iconElements: [ledgerIcon],
   })}
 
@@ -616,13 +630,17 @@ const diagramSvg = `
   ${stepBadge(949, 300, "6", "Bytes", "top", 40, "all resume")}
   ${stepBadge(1249, 300, "7", "Profile", "top", 48, "all resume")}
   ${stepBadge(1555, 300, "8", "search_jobs", "top", 72, "all resume")}
-  ${stepBadge(1210, 476, "9a", "Exa Route: Public alumnx.com Articles ONLY (No PII)", "top", 330, "all public")}
-  ${stepBadge(1210, 534, "9b", "Context.dev Route: Sanitized Role / Company Context ONLY (No PII)", "top", 412, "all public resume")}
+  ${stepBadge(1210, 476, "9a", "Exa Route: Public alumnx.com Articles ONLY", "top", 330, "all public")}
+  ${stepBadge(1210, 534, "9b", "Context.dev Route: Sanitized Role / Company Context ONLY", "top", 412, "all public resume")}
   ${stepBadge(730, 514, "10", "AES-256 Write", "left", 96, "all chat auth analytics")}
-  ${stepBadge(157, 405, "11", "OTP / Link", "right", 78, "all auth")}
+  ${stepBadge(157, 405, "11", "Magic Link", "right", 78, "all auth")}
   ${stepBadge(444, 540, "12", "neon_auth + RLS", "right", 108, "all auth")}
   ${stepBadge(952, 698, "13", "JSONB", "top", 44, "all chat analytics")}
-  ${stepBadge(323, 698, "14", "Live SQL", "top", 56, "all analytics")}
+  ${stepBadge(323, 698, "14", "Via API", "top", 56, "all analytics")}
+  ${zoneBox({x:14,y:830,w:1892,h:184,label:'06 · ENGINEERING ONLY / NO CANDIDATE REQUESTS [8]',pillW:365})}
+  ${workflowCards}
+  ${edgePath('M 376 924 H 408',{scopes:'all build'})}
+  ${edgePath('M 1132 924 H 1164',{scopes:'all build',bidir:true})}
 </svg>
 `.trim();
 
@@ -631,33 +649,34 @@ const sharedFooterHtml = `
     <div class="ref-box">
       <h3>Process Flow &amp; Privacy Boundaries</h3>
       <ul class="ref-list">
-        <li><span class="cite">1→5</span><strong>Grounded Chat:</strong> Session-scoped turns load the last 5 messages, then run <code>tokio::join!</code> for KB fact-ID selection (1–3 IDs or strict abstention) and parallel AI sentiment.</li>
-        <li><span class="cite">6→8</span><strong>Zero-PII Resume Matching:</strong> PDF/DOCX bytes parse strictly in RAM (<code>pdftotext</code> / <code>quick-xml</code>); only skills, years &amp; degrees hit read-only Alumnx MCP, then rank deterministically in Rust.</li>
-        <li><span class="cite">9a·9b</span><strong>Split Public MCP Airgap:</strong> <strong>Exa MCP</strong> (<code>alumnx.com</code> articles) and <strong>Context.dev MCP</strong> (public role/company context) run on separate routes — zero chat text, emails, or résumé bytes ever cross out.</li>
-        <li><span class="cite">10→14</span><strong>Auth, Encryption &amp; Analytics:</strong> Optional <strong>Neon Auth</strong> (Email OTP / Magic Link follow-ups) + <strong>AES-256-GCM</strong> encrypted Neon Postgres 18 store stage tokens, nano-USD cost, and Human vs AI sentiment.</li>
+        <li><span class="cite">1→5</span><strong>Grounded chat:</strong> Use previous context for follow-ups. The model selects a record, Rust resolves the citation and a separate stage infers mood. Missing evidence leads to a support contact.</li>
+        <li><span class="cite">6→8</span><strong>Résumé matching:</strong> Parse a PDF or DOCX in memory. Send skills, years and education to Alumnx Jobs. Rank the results locally. Keep the structured reply, not the file.</li>
+        <li><span class="cite">9a·9b</span><strong>Split Public MCP Airgap:</strong> <strong>Exa MCP</strong> (<code>alumnx.com</code> articles) and <strong>Context.dev MCP</strong> (public role/company context) run on separate routes — use public topics only; never enter personal details.</li>
+        <li><span class="cite">10→14</span><strong>Auth, Encryption &amp; Analytics:</strong> Optional <strong>Neon Auth</strong> (Magic Link / Email-Password / guest access) + <strong>AES-256-GCM</strong> encrypted Neon Postgres 18 store stage tokens, nano-USD cost, and Human vs AI sentiment.</li>
       </ul>
     </div>
 
     <div class="ref-box">
       <h3>Encryption, Identity &amp; Engineering Specs</h3>
       <ul class="ref-list">
-        <li><strong>Double Encryption &amp; Dedicated Key Vault:</strong> TLS 1.3 (<code>VerifyFull</code>) in transit; <code>src/crypto.rs</code> <code>AES-256-GCM</code> (unique 96-bit nonce + <code>owner_hash</code> AAD) on <code>turns</code>, <code>follow_ups</code>, and dedicated <code>user_api_keys</code> + Postgres RLS + <code>REVOKE ALL FROM PUBLIC</code>.</li>
-        <li><strong>Free Living Agent + 400k Cap + Fallbacks:</strong> Both Answer Selection &amp; Sentiment run on Neon's free <code>deepseek-v4-1-flash-1214-fast</code> (<code>$0/1M</code>, 400k sliding window, 20 RPM guard) with auto-fallback to free <code>kimi-k3-1-pro-fast</code> → local lexical KB, plus BYOK Gemini drop-in.</li>
+        <li><strong>Double Encryption &amp; Dedicated Key Vault:</strong> TLS (<code>VerifyFull</code>) in transit; <code>src/crypto.rs</code> <code>AES-256-GCM</code> (unique 96-bit nonce + <code>owner_hash</code> AAD) on <code>turns</code>, <code>follow_ups</code>, and dedicated <code>user_api_keys</code> + Postgres RLS + <code>REVOKE ALL FROM PUBLIC</code>.</li>
+        <li><strong>Model usage:</strong> Inference lanes: local Qwen3-1.7B via llama.cpp (LOCAL_LLM_PORT); a Neon gateway model only when both configured models are $0/$0 at startup (fails closed); optional Gemini 2.5 Flash ($0.30/$2.50 per 1M); deterministic lexical-kb-v1 retrieval + lexicon-v1 sentiment otherwise. The dashboard meters model calls, not hosting.</li>
         <li><strong>Live SSE API Monitor &amp; MCP Library:</strong> Real-time <code>/api/monitor/stream</code> SSE telemetry + <code>api_events</code> audit table, plus interactive Streamable HTTP MCP probing across Alumnx Jobs, Exa, and Context.dev.</li>
-        <li><strong>Verified Native Speed &amp; 3D Studio Pipeline [7]:</strong> 14/14 Rust tests passing; 20M-score ranker at <code>95 ms</code> vs Blood (<code>100 ms</code>), FTLC C++ (<code>144 ms</code>), GCC C++ (<code>145 ms</code>); studio 3D UI plates rendered natively via Headless Blender 5.3 Cycles &amp; Bloodshot Studio.</li>
+        <li><strong>Ranking [7]:</strong> Count matched skills as a percentage of listed skills and subtract up to 50 points for missing experience. Show the user which skills are missing.</li>
       </ul>
     </div>
 
     <div class="ref-box">
       <h3>References &amp; Primary Citations</h3>
       <ul class="ref-list">
-        <li><span class="cite">[1]</span><strong>Alumnx Official KB &amp; Company Overview:</strong> Docs <code>12lz4L7r...cd84</code> &amp; <code>1XV5_rqB...rtyk</code> — 54 curated facts, <code>#heading=</code> deep links, Dec 28/29 date discrepancy flagged.</li>
+        <li><span class="cite">[1]</span><strong>Alumnx Official KB &amp; Company Overview:</strong> Docs <code>12lz4L7r...cd84</code> &amp; <code>1XV5_rqB...rtyk</code> — 54 curated facts, <code>#heading=</code> deep links, Dec 28/29 start and 6 vs 7 Jan results discrepancy flagged.</li>
         <li><span class="cite">[2]</span><strong>AI FDE Talent Hunt Problem Statement:</strong> Doc <code>1A3hEAn0...ykTE</code> — Scopes 1–3, MCP guide, 100-pt rubric, architecture due 2 Jan &amp; deliverables 3 Jan 2027 IST.</li>
-        <li><span class="cite">[3]</span><strong>Alumnx Jobs MCP:</strong> Streamable HTTP JSON-RPC 2.0 spec <code>2025-06-18</code> (<code>src/mcp.rs</code>), host-pinned <code>api.alumnx.com</code>, read-only <code>search_jobs_by_resume</code> &amp; <code>search_jobs_by_keyword</code>.</li>
-        <li><span class="cite">[4]</span><strong>Neon Cloud (Live):</strong> Postgres 18 (<code>scale_v3</code>, <code>0.25–2 CU</code> always-on), Managed Better Auth (<code>neon_auth</code>), &amp; AI Gateway (<code>deepseek-v4-1-flash-1214-fast</code> $0/1M + <code>openjev-qwen35-4b</code> $0.042/1M).</li>
+        <li><span class="cite">[3]</span><strong>Alumnx Jobs:</strong> <code>src/mcp.rs</code> validates the host and version, including 2024-11-05 for this portal. <code>src/jobs.rs</code> calls only the two search tools.</li>
+        <li><span class="cite">[4]</span><strong>Inference:</strong> <code>src/agent.rs</code>, loopback llama.cpp, optional Gemini and <code>neon.com/models.json</code>. Neon Postgres is independent of inference.</li>
         <li><span class="cite">[5]</span><strong>Exa Public MCP:</strong> <code>mcp.exa.ai</code> (<code>web_search_advanced_exa</code>, <code>alumnx.com</code> pinned) — public articles only.</li>
-        <li><span class="cite">[6]</span><strong>Context.dev Public MCP:</strong> <code>mcp.context.dev/mcp</code> (OAuth 2.1 PKCE, 11 tools) — public job-market &amp; company context only.</li>
-        <li><span class="cite">[7]</span><strong>Native Scoring Benchmark:</strong> <code>bench/compare.py</code> comparing Rust, Blood, FTLC C++, and GCC C++ across 20 runs on Windows 11.</li>
+        <li><span class="cite">[6]</span><strong>Context.dev Public MCP:</strong> <code>mcp.context.dev/mcp</code> (optional search) — public job-market &amp; company context only.</li>
+        <li><span class="cite">[7]</span><strong>Fit score:</strong> <code>src/rank.rs</code> and <code>src/jobs.rs</code>. Scoring is deterministic, not a prediction of hiring.</li>
+        <li><span class="cite">[8]</span><strong>Engineering:</strong> docs/stack.html · build tools, message storage and film workflow.</li>
       </ul>
     </div>
   </div>
@@ -674,7 +693,7 @@ const printHtml = `<!DOCTYPE html>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 1920px;
-    height: 1290px;
+    height: 1500px;
     background: #ffffff;
     color: #09090b;
     font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
@@ -683,7 +702,7 @@ const printHtml = `<!DOCTYPE html>
   }
   .page {
     width: 1920px;
-    height: 1290px;
+    height: 1500px;
     padding: 24px 36px 20px 36px;
     display: flex;
     flex-direction: column;
@@ -788,20 +807,20 @@ const printHtml = `<!DOCTYPE html>
   <div class="header">
     <div class="title-block">
       <h1>Alumnx AI Labs — FDE Conversational Agent Architecture</h1>
-      <p>Grounded KB Chat · Zero-PII Resume Matching via Read-Only MCP · Neon Auth Follow-Ups &amp; AES-256-GCM Storage · Split Exa &amp; Context.dev Public MCPs · Dual-Source Analytics</p>
+      <p>Grounded KB Chat · Profile only Resume Matching via Read-Only MCP · Neon Auth Follow-Ups &amp; AES-256-GCM Storage · Split Exa &amp; Context.dev Public MCPs · Dual-Source Analytics</p>
     </div>
     <div class="header-right">
       <div class="meta-tags">
         <span class="pill solid">RUST + AXUM 0.8</span>
         <span class="pill">NEON POSTGRES + AUTH + AI GW</span>
-        <span class="pill">AES-256-GCM + TLS 1.3</span>
-        <span class="pill">GEMINI CREDITS READY</span>
+        <span class="pill">AES-256-GCM + TLS</span>
+        <span class="pill">OPTIONAL INFERENCE</span>
       </div>
       <div class="legend-inline">
-        <span class="legend-item"><span class="line-solid"></span> Primary Encrypted Flow</span>
-        <span class="legend-item"><span class="line-dashed"></span> Public Web MCP Only (Zero PII)</span>
+        <span class="legend-item"><span class="line-solid"></span> Primary flow</span>
+        <span class="legend-item"><span class="line-dashed"></span> Public search</span>
         <span class="legend-item"><span class="dot-step">1</span> Flowchart Step</span>
-        <span class="legend-item"><strong>[1]–[7]</strong> Primary Citations</span>
+        <span class="legend-item"><strong>[1]–[8]</strong> Primary Citations</span>
       </div>
     </div>
   </div>
@@ -1173,6 +1192,11 @@ const interactiveHtml = `<!DOCTYPE html>
     font-family: var(--mono); font-size: 10.6px;
     background: #f4f4f5; border: 1px solid #e4e4e7; padding: 0 4px; border-radius: 3px;
   }
+  #inspect-select{display:none}@media(max-width:900px){#inspect-select{display:block;border:1px solid #545a64;border-radius:6px;width:100%;height:42px;min-width:0;font:inherit;background:white;color:#111;padding:4px}}
+  :focus-visible{outline:3px solid #1756aa;outline-offset:-3px} .arch-node:focus-visible .node-ring{stroke:#1756aa;stroke-width:4}
+  a.btn{text-decoration:none} .controls,.seg-group,.brand,.drawer-head>div{min-width:0}.drawer-file,.ref-list{overflow-wrap:anywhere}.seg-group{flex-wrap:wrap}.drawer-close{width:40px;height:40px}
+  @media(max-width:900px){.topbar{padding:8px;gap:6px}.brand p,.hud-hint{display:none}.brand h1{font-size:14px}.btn{padding:6px 8px;min-height:40px}.controls{gap:4px}.drawer{position:absolute;right:0;height:100%;z-index:8}.footer-grid{grid-template-columns:1fr}.modal-backdrop{padding:8px}.modal-card{padding:12px}.shell{height:100dvh}.topbar{max-height:53dvh;overflow:auto}.seg-group{max-width:100%}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
   .cite { font-family: var(--mono); font-weight: 800; margin-right: 4px; }
 </style>
 </head>
@@ -1185,6 +1209,7 @@ const interactiveHtml = `<!DOCTYPE html>
     </div>
 
     <div class="controls">
+      <a class="btn solo" href="../index.html">Overview</a><a class="btn solo" href="../stack.html">Stack</a>
       <div class="seg-group" id="scope-filters" role="group" aria-label="Subsystem Filter">
         <button class="btn active" data-filter="all">All</button>
         <button class="btn" data-filter="chat">KB Chat</button>
@@ -1192,6 +1217,7 @@ const interactiveHtml = `<!DOCTYPE html>
         <button class="btn" data-filter="auth">Neon Auth &amp; Crypto</button>
         <button class="btn" data-filter="public">Exa &amp; Context.dev</button>
         <button class="btn" data-filter="analytics">Analytics</button>
+        <button class="btn" data-filter="build">Engineering</button>
       </div>
 
       <div class="seg-group" role="group" aria-label="Zoom Controls">
@@ -1202,11 +1228,12 @@ const interactiveHtml = `<!DOCTYPE html>
         <button class="btn" id="btn-100" title="100% native size">1:1</button>
       </div>
 
-      <button class="btn solo" id="btn-refs">References [1–7]</button>
+      <button class="btn solo" id="btn-refs">Sources</button>
       <button class="btn solo" id="btn-dl-svg">SVG</button>
       <button class="btn solo solid" id="btn-dl-png">Export 3× PNG</button>
       <button class="btn solo" id="btn-fullscreen" title="Fullscreen">⛶</button>
     </div>
+    <select id="inspect-select" aria-label="Inspect a component"><option value="">Inspect a component…</option></select>
   </header>
 
   <main class="workspace">
@@ -1218,8 +1245,8 @@ const interactiveHtml = `<!DOCTYPE html>
       </div>
 
       <div class="hud-hint">
-        <span><span class="hud-line-solid"></span>Encrypted Grounded Path</span>
-        <span><span class="hud-line-dashed"></span>Public Web Only (Zero PII)</span>
+        <span><span class="hud-line-solid"></span>Application flow</span>
+        <span><span class="hud-line-dashed"></span>Public search</span>
         <span>Wheel: Zoom · Drag: Pan · Click Card: Inspect · Keys: + / − / 0</span>
       </div>
     </div>
@@ -1251,10 +1278,10 @@ const interactiveHtml = `<!DOCTYPE html>
   </main>
 </div>
 
-<div class="modal-backdrop" id="refs-modal">
+<div class="modal-backdrop" id="refs-modal" role="dialog" aria-modal="true" aria-label="Sources">
   <div class="modal-card">
     <div class="modal-head">
-      <h2>Process Flow, Encryption Invariants &amp; Primary Citations [1]–[7]</h2>
+      <h2>Process Flow, Encryption Invariants &amp; Primary Citations [1]–[8]</h2>
       <button class="drawer-close" id="refs-close" title="Close">×</button>
     </div>
     ${sharedFooterHtml}
@@ -1264,7 +1291,7 @@ const interactiveHtml = `<!DOCTYPE html>
 <script>
 (() => {
   const DATA = ${JSON.stringify(INSPECTOR_DATA)};
-  const SVG_W = 1920, SVG_H = 820;
+  const SVG_W = 1920, SVG_H = 1024;
   const viewport = document.getElementById("viewport");
   const stage = document.getElementById("stage");
   const readout = document.getElementById("zoom-readout");
@@ -1283,14 +1310,14 @@ const interactiveHtml = `<!DOCTYPE html>
     const r = viewport.getBoundingClientRect();
     const sx = (r.width - pad * 2) / SVG_W;
     const sy = (r.height - pad * 2) / SVG_H;
-    scale = Math.max(0.25, Math.min(2.0, Math.min(sx, sy)));
+    scale = Math.max(0.05, Math.min(2.0, Math.min(sx, sy)));
     tx = (r.width - SVG_W * scale) / 2;
     ty = Math.max(18, (r.height - SVG_H * scale) / 2 - 12);
     applyTransform();
   }
 
   function zoomAt(factor, cx, cy) {
-    const next = Math.max(0.3, Math.min(4.0, scale * factor));
+    const next = Math.max(0.05, Math.min(4.0, scale * factor));
     const ratio = next / scale;
     tx = cx - (cx - tx) * ratio;
     ty = cy - (cy - ty) * ratio;
@@ -1314,7 +1341,7 @@ const interactiveHtml = `<!DOCTYPE html>
     origTx = tx;
     origTy = ty;
     viewport.classList.add("dragging");
-    viewport.setPointerCapture(e.pointerId);
+    if (!e.target.closest(".arch-node")) viewport.setPointerCapture(e.pointerId);
   });
 
   viewport.addEventListener("pointermove", (e) => {
@@ -1395,28 +1422,35 @@ const interactiveHtml = `<!DOCTYPE html>
       span.textContent = c;
       cwrap.appendChild(span);
     });
-    drawer.classList.remove("closed");
+    drawer.inert=false; drawer.classList.remove("closed"); document.getElementById("drawer-close").focus({preventScroll:true});
     setTimeout(() => fitToViewport(), 170);
   }
 
+  const picker=document.getElementById('inspect-select');
+  nodes.forEach(n=>picker.add(new Option(DATA[n.dataset.node].title,n.dataset.node)));
+  picker.addEventListener('change',()=>{if(picker.value){previousNode=picker;openNode(picker.value);picker.value='';}});
+  let previousNode;
+  drawer.inert=true;
   nodes.forEach((n) => {
+    n.setAttribute('tabindex','0'); n.setAttribute('role','button'); n.setAttribute('aria-label',DATA[n.dataset.node].title);
+    n.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();previousNode=n;openNode(n.dataset.node);} });
     n.addEventListener("click", (e) => {
-      if (moved) return;
+      if (moved) return; previousNode=n;
       e.stopPropagation();
       openNode(n.dataset.node);
     });
   });
 
   document.getElementById("drawer-close").addEventListener("click", () => {
-    drawer.classList.add("closed");
+    drawer.classList.add("closed"); drawer.inert=true; previousNode?.focus({preventScroll:true});
     nodes.forEach((n) => n.classList.remove("selected"));
     setTimeout(() => fitToViewport(), 170);
   });
 
   // References modal
-  document.getElementById("btn-refs").addEventListener("click", () => refsModal.classList.add("open"));
-  document.getElementById("refs-close").addEventListener("click", () => refsModal.classList.remove("open"));
-  refsModal.addEventListener("click", (e) => { if (e.target === refsModal) refsModal.classList.remove("open"); });
+  document.getElementById("btn-refs").addEventListener("click", () => {refsModal.classList.add("open");document.querySelector(".shell").inert=true;document.getElementById("refs-close").focus()});
+  document.getElementById("refs-close").addEventListener("click", () => {refsModal.classList.remove("open");document.querySelector(".shell").inert=false;document.getElementById("btn-refs").focus()});
+  refsModal.addEventListener("click", (e) => { if (e.target === refsModal) document.getElementById("refs-close").click(); });
 
   // Export SVG
   document.getElementById("btn-dl-svg").addEventListener("click", () => {
@@ -1447,7 +1481,7 @@ const interactiveHtml = `<!DOCTYPE html>
         if (!blob) return;
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "alumnx-fde-agent-architecture-5760x2460.png";
+        a.download = "alumnx-fde-agent-architecture-5760x3072.png";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1500);
       }, "image/png");
@@ -1461,9 +1495,7 @@ const interactiveHtml = `<!DOCTYPE html>
     else if (e.key === "-") { const r = viewport.getBoundingClientRect(); zoomAt(1 / 1.18, r.width / 2, r.height / 2); }
     else if (e.key === "0") fitToViewport();
     else if (e.key === "Escape") {
-      refsModal.classList.remove("open");
-      drawer.classList.add("closed");
-      nodes.forEach((n) => n.classList.remove("selected"));
+      if(refsModal.classList.contains("open")) document.getElementById("refs-close").click(); else if(!drawer.inert) document.getElementById("drawer-close").click();
     }
   });
 
@@ -1475,7 +1507,18 @@ const interactiveHtml = `<!DOCTYPE html>
 </html>
 `;
 
-fs.writeFileSync(path.join(__dirname, "agent-architecture.html"), interactiveHtml, "utf8");
-fs.writeFileSync(path.join(__dirname, "agent-architecture-print.html"), printHtml, "utf8");
-fs.writeFileSync(path.join(__dirname, "agent-architecture.svg"), diagramSvg, "utf8");
-console.log("Wrote interactive agent-architecture.html, static agent-architecture-print.html, and agent-architecture.svg");
+// The served explorer works under script-src/style-src 'self', including on static hosts.
+function externalize(html, stem) {
+  return html.replace(/[ \t]+$/gm,'').replace(/<style>([\s\S]*?)<\/style>/, (_,css)=>{
+    fs.writeFileSync(path.join(__dirname,stem+'.css'),css);
+    return `<link rel="stylesheet" href="./${stem}.css">`;
+  }).replace(/<script>([\s\S]*?)<\/script>/, (_,js)=>{
+    fs.writeFileSync(path.join(__dirname,stem+'.js'),js);
+    return `<script src="./${stem}.js"></script>`;
+  });
+}
+for(const [name,html] of [['agent-architecture',interactiveHtml],['agent-architecture-print',printHtml]]){
+  fs.writeFileSync(path.join(__dirname,name+'.html'),externalize(html,name));
+}
+fs.writeFileSync(path.join(__dirname,'agent-architecture.svg'),diagramSvg.replace(/[ \t]+$/gm,''));
+console.log('Updated architecture explorer, print sheet and vector.');

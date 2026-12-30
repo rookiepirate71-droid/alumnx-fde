@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Alumnx AI Labs — FDE Conversational Agent Studio</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <title>Alumnx AI Labs — FDE Assistant</title>
+  <link rel="icon" type="image/png" href="/alumnx-icon.png" />
+  <link rel="preload" href="/auth/plus-jakarta-sans-latin-800-normal.woff" as="font" type="font/woff" crossorigin />
   <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/wow.css" />
+  <link rel="stylesheet" href="/auth-card.css" />
 </head>
 <body>
   <div class="workspace-shell">
@@ -22,36 +23,38 @@
         </div>
         <div class="brand-copy">
           <div class="brand-title">ALUMNX <span class="brand-sub-tag">AI LABS</span></div>
-          <div class="brand-caption">FDE Conversational Agent · Grounded KB &amp; MCP Runtime</div>
+          <div class="brand-caption">FDE Assistant</div>
         </div>
       </div>
 
-      <nav class="header-nav" role="tablist" aria-label="Workspace Sections">
-        <button class="nav-pill active" data-view="chat">Chat</button>
-        <button class="nav-pill" data-view="analytics">Analytics</button>
-        <button class="nav-pill" data-view="monitor">Live Monitor</button>
-        <button class="nav-pill" data-view="mcp">MCP Library</button>
-        <button class="nav-pill" data-view="vault">API Vault</button>
-        <a class="nav-pill nav-ext" href="/architecture" target="_blank" rel="noopener">Architecture ↗</a>
+      <nav class="header-nav" aria-label="Workspace">
+        <div class="workspace-tabs" role="tablist" aria-label="Workspace sections">
+          <button class="nav-pill active" data-view="chat" id="tab-chat" role="tab" aria-controls="view-chat" aria-selected="true" aria-current="page">Chat</button>
+          <button class="nav-pill" data-view="analytics" id="tab-analytics" role="tab" aria-controls="view-analytics" aria-selected="false" tabindex="-1">Analytics</button>
+          <button class="nav-pill" data-view="monitor" id="tab-monitor" role="tab" aria-controls="view-monitor" aria-selected="false" tabindex="-1" aria-label="Live Monitor"><span>Live </span>Monitor</button>
+          <button class="nav-pill" data-view="mcp" id="tab-mcp" role="tab" aria-controls="view-mcp" aria-selected="false" tabindex="-1" aria-label="MCP Library">MCP<span> Library</span></button>
+          <button class="nav-pill" data-view="vault" id="tab-vault" role="tab" aria-controls="view-vault" aria-selected="false" tabindex="-1" aria-label="API Vault"><span>API </span>Vault</button>
+        </div>
+        <a class="nav-pill nav-ext" href="/architecture" target="_blank" rel="noopener" aria-label="Architecture (opens in a new tab)" title="Architecture"><span>Architecture </span>↗</a>
       </nav>
 
       <div class="header-actions">
-        <div class="live-rate-pill" id="header-rate-pill" title="Sliding window rate limit and 400k free token budget">
+        <div class="live-rate-pill" id="header-rate-pill" title="Requests left this minute and tokens remaining">
           <span class="pulse-dot"></span>
           <span id="header-rate-text">20/20 RPM · 400k tok</span>
         </div>
-        <button class="btn-pill-dark" id="btn-open-auth">Sign In · Auth</button>
-        <button class="btn-icon-square" id="btn-toggle-right" title="Toggle Telemetry Side Panel">◫</button>
+        <button class="btn-pill-dark" id="btn-open-auth">Sign in</button>
+        <button class="btn-icon-square" id="btn-toggle-right" aria-controls="right-panel" aria-expanded="false">Activity</button>
       </div>
     </header>
 
     <!-- ==================== 3-PANE BODY (LEFT PANEL · CENTER · RIGHT PANEL) ==================== -->
-    <div class="workspace-body" id="workspace-body">
+    <div class="workspace-body right-collapsed" id="workspace-body">
       <!-- LEFT SIDE PANEL: Conversations & Living Agent Status -->
       <aside class="left-panel">
         <div class="panel-top-action">
-          <button class="btn-pill-dark full" id="btn-new-chat">+ New Conversation</button>
-          <input type="search" id="thread-search" class="clean-input" placeholder="Filter threads..." autocomplete="off" />
+          <button class="btn-pill-dark full" id="btn-new-chat">+ New conversation</button>
+          <input type="search" id="thread-search" class="clean-input" placeholder="Filter conversations…" aria-label="Filter conversations" autocomplete="off" />
         </div>
 
         <div class="panel-section-label">
@@ -64,16 +67,11 @@
         </div>
 
         <div class="left-status-card">
-          <div class="status-row">
-            <span class="status-kicker">LIVING AGENT</span>
-            <span class="chip-free">$0.00 / 1M</span>
-          </div>
-          <div class="status-model" id="living-model-label">deepseek-v4-1-flash-1214-fast</div>
-          <div class="status-sub">Fallback: kimi-k3-1-pro-fast ($0) → local lexical KB</div>
+          <div class="status-row"><span class="status-kicker">ANSWER SOURCE</span></div>
+          <div class="status-model" id="living-model-label">Alumnx knowledge base</div>
+          <div class="status-sub">Open a citation to check the original document.</div>
           <div class="status-badges">
-            <span class="mini-tag">AES-256-GCM</span>
-            <span class="mini-tag">RLS</span>
-            <span class="mini-tag" id="mcp-status-badge">MCP Ready</span>
+            <span class="mini-tag" id="mcp-status-badge">Jobs connection</span>
           </div>
         </div>
       </aside>
@@ -81,16 +79,17 @@
       <!-- CENTER MAIN STAGE -->
       <main class="center-stage">
         <!-- VIEW 1: WHATSAPP-STYLE GROUNDED CHAT -->
-        <section class="view active" id="view-chat">
+        <section class="view active" id="view-chat" role="tabpanel" aria-labelledby="tab-chat">
           <div class="view-subheader">
             <div class="subheader-left">
               <div class="wa-indicator" aria-hidden="true"></div>
               <div>
                 <h1 id="chat-title">Alumnx FDE Assistant</h1>
-                <p id="chat-subtitle">Strictly grounded in official Alumnx Knowledge Base · Zero-PII in-memory PDF/DOCX parsing</p>
+                <p id="chat-subtitle">Courses, careers and job matches</p>
               </div>
             </div>
             <div class="subheader-right">
+              <button class="btn-outline" type="button" id="btn-new-mobile">New chat</button>
               <span class="mono-pill" id="thread-cost-pill">Thread: 0 tok · $0.000000</span>
               <button class="btn-outline danger hidden" id="btn-delete-thread">Delete Thread</button>
             </div>
@@ -98,46 +97,55 @@
 
           <div class="chat-canvas custom-scroll" id="chat-scroll">
             <div class="hero-welcome" id="welcome-card">
-              <div class="hero-visual-col">
-                <div class="studio-frame">
-                  <img src="/assets/alumnx-prism.webp" alt="Headless Blender 5.3 Cycles 3D Alumnx Prism Emblem" class="studio-img" />
-                  <div class="studio-badge">BLENDER 5.3 CYCLES · PATH TRACED</div>
-                </div>
-              </div>
               <div class="hero-copy-col">
-                <div class="kicker-ember">ALUMNX AI LABS · FDE TALENT HUNT</div>
-                <h2>Ask grounded questions, match your résumé to open roles, or inspect live telemetry.</h2>
-                <p>Every Knowledge Base answer cites exact official document headings and abstains rather than hallucinating. Uploaded PDF/DOCX résumés parse strictly in RAM — zero names, emails, or file bytes are stored.</p>
+                <h2>What would you like to know?</h2>
+                <p>Check answers against Alumnx sources or match your résumé to jobs. No sign-in needed.</p>
+                <button class="tour-start" type="button" aria-controls="tour-bar" aria-expanded="false">Take the 90-second tour</button>
                 <div class="prompt-grid">
                   <button class="prompt-chip" data-q="What are the AI FDE Accelerator plans, dates, and fees?">Accelerator plans &amp; fees</button>
                   <button class="prompt-chip" data-q="What is the 6-week curriculum and Saturday capstone project?">6-week curriculum &amp; capstone</button>
                   <button class="prompt-chip" data-q="Compare Forward Deployed Engineer vs AI Engineer vs ML Engineer">FDE vs AI vs ML Engineer</button>
                   <button class="prompt-chip" data-q="What are the FDE Talent Hunt dates, prizes, and deliverables?">Talent Hunt dates &amp; prizes</button>
-                  <button class="prompt-chip accent" data-q="Find recent Alumnx articles">Exa MCP · Live Alumnx articles</button>
-                  <button class="prompt-chip accent" data-q="/market Forward Deployed Engineer">Context.dev MCP · FDE market context</button>
+                  <button class="prompt-chip accent" data-q="Find recent Alumnx articles">Latest Alumnx articles</button>
+                  <button class="prompt-chip accent" data-q="/market Forward Deployed Engineer">FDE hiring trends</button>
+                </div>
+                <div class="hunt">
+                  <h3>FDE Talent Hunt</h3>
+                  <strong></strong>
+                  <p>Final deadline: <time datetime="2027-01-03T23:59:59+05:30">3 January, 23:59 IST</time></p>
+                  <ul><li>Architecture: by 2 January</li><li>GitHub repository URL</li><li>Deployed app URL</li><li>2 to 3 minute video</li></ul>
                 </div>
               </div>
             </div>
 
-            <div class="messages" id="messages"></div>
+            <div class="messages" id="messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
           </div>
 
-          <form class="composer" id="composer">
+          <div id="tour-bar" aria-label="90-second tour" role="group" hidden>
+            <div class="tour" hidden>
+              <button type="button">1. See a cited answer</button>
+              <button type="button">2. See an honest “I don’t know”</button>
+              <button type="button">3. Match a résumé</button>
+            </div>
+            <button type="button" class="tour-dismiss" aria-controls="tour-bar">Hide tour</button>
+          </div>
+          <form class="composer" id="composer" aria-label="Ask Alumnx">
             <input type="file" id="resume-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
-            <button type="button" class="btn-outline" id="btn-attach" title="Upload PDF or DOCX résumé (max 4 MB, zero PII stored)">📎 Upload Résumé</button>
-            <textarea id="msg-input" rows="1" maxlength="1400" placeholder="Ask about Alumnx programs, type /market <role>, or attach a PDF/DOCX résumé..."></textarea>
+            <button type="button" class="btn-outline" id="btn-attach" title="PDF or DOCX · up to 4 MB" aria-label="Upload résumé" aria-describedby="upload-hint"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 11.4 11.2 20A6 6 0 0 1 2.8 11.5L12 2.4a4 4 0 0 1 5.7 5.7l-9.3 9.2a2 2 0 0 1-2.8-2.8l8.3-8.2"/></svg><span id="upload-label" class="attach-label">Upload résumé</span></button>
+            <textarea id="msg-input" rows="1" maxlength="1400" placeholder="Ask Alumnx…" aria-label="Message Alumnx"></textarea>
             <button type="submit" class="btn-pill-dark" id="btn-send">Send ↑</button>
           </form>
+          <div id="upload-hint">PDF or DOCX up to 4 MB · Files aren’t saved</div>
         </section>
 
         <!-- VIEW 2: SCOPE 3 ANALYTICS DASHBOARD -->
-        <section class="view" id="view-analytics">
+        <section class="view" id="view-analytics" role="tabpanel" aria-labelledby="tab-analytics">
           <div class="view-subheader">
             <div>
-              <h1>Analytics, Token Cost &amp; Dual-Source Sentiment Dashboard</h1>
-              <p>Strict separation of Human Provided Feedback vs AI Evaluated Sentiment · Query &amp; conversation-level metering</p>
+              <h1>Conversation analytics</h1>
+              <p>Compare submitted ratings with the agent’s estimate.</p>
             </div>
-            <button class="btn-outline" id="btn-refresh-analytics">Refresh SQL</button>
+            <button class="btn-outline" id="btn-refresh-analytics">Refresh</button>
           </div>
 
           <div class="scroll-page custom-scroll">
@@ -145,25 +153,25 @@
               <div class="kpi-card"><div class="kpi-label">Conversations</div><div class="kpi-val" id="kpi-threads">0</div></div>
               <div class="kpi-card"><div class="kpi-label">Total Queries</div><div class="kpi-val" id="kpi-turns">0</div></div>
               <div class="kpi-card"><div class="kpi-label">Input / Output Tokens</div><div class="kpi-val mono" id="kpi-tokens">0 / 0</div></div>
-              <div class="kpi-card"><div class="kpi-label">Estimated Cost (USD)</div><div class="kpi-val mono" id="kpi-cost">$0.000000</div></div>
+              <div class="kpi-card"><div class="kpi-label">Model cost (USD)</div><div class="kpi-val mono" id="kpi-cost">$0.000000</div></div>
               <div class="kpi-card"><div class="kpi-label">Avg Latency</div><div class="kpi-val mono" id="kpi-latency">0 ms</div></div>
             </div>
 
             <div class="grid-2">
               <div class="card">
                 <div class="card-head">
-                  <h2>Human Provided Feedback</h2>
-                  <span class="pill-tag green">Explicit User Rating</span>
+                  <h2>User ratings</h2>
+                  <span class="pill-tag green">Submitted</span>
                 </div>
-                <p class="card-note">Submitted directly by users clicking Happy / Neutral / Not happy (turns.feedback).</p>
+                <p class="card-note">Rate a reply in Chat to see it here.</p>
                 <div class="bars" id="human-bars"></div>
               </div>
               <div class="card">
                 <div class="card-head">
-                  <h2>AI Evaluated Sentiment</h2>
-                  <span class="pill-tag blue">DeepSeek V4.1 Flash (Free)</span>
+                  <h2>AI sentiment</h2>
+                  <span class="pill-tag blue">Inferred · not a rating</span>
                 </div>
-                <p class="card-note">Inferred independently by the agent from conversation context (turns.sentiment).</p>
+                <p class="card-note">Estimated from the conversation, even without a rating.</p>
                 <div class="bars" id="ai-bars"></div>
               </div>
             </div>
@@ -178,8 +186,7 @@
 
             <div class="card">
               <div class="card-head">
-                <h2>Conversation-Level Token &amp; Cost Rollup</h2>
-                <span class="pill-tag">Per-Thread Metering</span>
+                <h2>Usage by conversation</h2>
               </div>
               <div class="table-wrap custom-scroll">
                 <table class="data-table">
@@ -202,8 +209,7 @@
 
             <div class="card">
               <div class="card-head">
-                <h2>Query-Level Stage Audit (Answer Selection + Sentiment)</h2>
-                <span class="pill-tag">Per-Query Metering</span>
+                <h2>Answer selection and sentiment by query</h2>
               </div>
               <div class="table-wrap custom-scroll">
                 <table class="data-table">
@@ -227,14 +233,14 @@
         </section>
 
         <!-- VIEW 3: LIVE API MONITORING & RATE LIMITING -->
-        <section class="view" id="view-monitor">
+        <section class="view" id="view-monitor" role="tabpanel" aria-labelledby="tab-monitor">
           <div class="view-subheader">
             <div>
-              <h1>Live API Monitor, Rate Limits &amp; Cost Calculator</h1>
-              <p>Real-time Server-Sent Events (/api/monitor/stream) · Free DeepSeek 400k token sliding window &amp; automatic fallback tracking</p>
+              <h1>Live API Monitor</h1>
+              <p>Track requests, token usage and costs for this session.</p>
             </div>
             <div class="subheader-right">
-              <span class="sse-badge" id="sse-status-pill"><span class="pulse-dot"></span> SSE Live</span>
+              <span class="sse-badge" id="sse-status-pill" role="status">Connecting…</span>
               <button class="btn-outline" id="btn-refresh-monitor">Sync</button>
             </div>
           </div>
@@ -245,14 +251,14 @@
               <div class="kpi-card"><div class="kpi-label">Errors (4xx/5xx)</div><div class="kpi-val mono" id="mon-errors">0</div></div>
               <div class="kpi-card"><div class="kpi-label">Fallbacks Triggered</div><div class="kpi-val mono" id="mon-fallbacks">0</div></div>
               <div class="kpi-card"><div class="kpi-label">p50 / p95 Latency</div><div class="kpi-val mono" id="mon-lat">0 / 0 ms</div></div>
-              <div class="kpi-card"><div class="kpi-label">Cumulative Spend</div><div class="kpi-val mono" id="mon-usd">$0.000000</div></div>
+              <div class="kpi-card"><div class="kpi-label">Model cost (USD)</div><div class="kpi-val mono" id="mon-usd">$0.000000</div></div>
             </div>
 
             <div class="grid-2">
               <div class="card">
                 <div class="card-head">
-                  <h2>Request Rate Limit (Easy Sliding Window)</h2>
-                  <span class="pill-tag green" id="mon-rpm-tag">20 RPM Cap</span>
+                  <h2>Requests per minute</h2>
+                  <span class="pill-tag green" id="mon-rpm-tag">Limit: 20</span>
                 </div>
                 <div class="gauge-track"><div class="gauge-fill blue" id="mon-rpm-bar"></div></div>
                 <div class="gauge-meta"><span id="mon-rpm-used">0 used</span><span id="mon-rpm-rem">20 remaining</span></div>
@@ -260,8 +266,8 @@
 
               <div class="card">
                 <div class="card-head">
-                  <h2>400k Free Token Budget (Input + Output)</h2>
-                  <span class="pill-tag ember">DeepSeek Free $0/1M</span>
+                  <h2>Token budget</h2>
+                  <span class="pill-tag ember">Input + output</span>
                 </div>
                 <div class="gauge-track"><div class="gauge-fill ember" id="mon-tok-bar"></div></div>
                 <div class="gauge-meta"><span id="mon-tok-used">0 used</span><span id="mon-tok-rem">400,000 remaining</span></div>
@@ -270,8 +276,8 @@
 
             <div class="card">
               <div class="card-head">
-                <h2>Live Streaming API Event Log</h2>
-                <span class="pill-tag blue">Session-Isolated Broadcast</span>
+                <h2>Recent API activity</h2>
+                <span class="pill-tag blue">This session</span>
               </div>
               <div class="table-wrap custom-scroll">
                 <table class="data-table">
@@ -296,43 +302,43 @@
         </section>
 
         <!-- VIEW 4: INTERACTIVE MCP LIBRARY -->
-        <section class="view" id="view-mcp">
+        <section class="view" id="view-mcp" role="tabpanel" aria-labelledby="tab-mcp">
           <div class="view-subheader">
             <div>
-              <h1>MCP Library — Isolated Tool Registry (2025-06-18)</h1>
-              <p>Each external MCP runs on its own isolated route with strict privacy boundaries and live Streamable HTTP schema probing</p>
+              <h1>MCP Library</h1>
+              <p>Check which tools each service can use and test the connection.</p>
             </div>
-            <button class="btn-outline" id="btn-refresh-mcp">Reload Registry</button>
+            <button class="btn-outline" id="btn-refresh-mcp">Refresh</button>
           </div>
 
           <div class="scroll-page custom-scroll">
-            <div class="mcp-grid" id="mcp-grid"></div>
+            <div class="mcp-grid" id="mcp-grid" aria-live="polite"><p class="card-note">Loading services…</p></div>
           </div>
         </section>
 
         <!-- VIEW 5: ENCRYPTED USER API KEY VAULT -->
-        <section class="view" id="view-vault">
+        <section class="view" id="view-vault" role="tabpanel" aria-labelledby="tab-vault">
           <div class="view-subheader">
             <div>
-              <h1>Encrypted API Key Vault (Dedicated user_api_keys Table)</h1>
-              <p>Server keys never leave backend memory. Personal BYOK keys are encrypted with AES-256-GCM + owner_hash AAD and isolated via Postgres RLS.</p>
+              <h1>API Vault</h1>
+              <p>Manage the encrypted keys used for your requests.</p>
             </div>
-            <span class="pill-tag green">Zero Plaintext Exposure</span>
+            <span class="pill-tag green">Encrypted at rest</span>
           </div>
 
           <div class="scroll-page custom-scroll">
             <div class="grid-2">
               <div class="card">
                 <div class="card-head">
-                  <h2>Store Personal Encrypted Key (BYOK)</h2>
+                  <h2>Add a personal key</h2>
                   <span class="pill-tag ember">AES-256-GCM</span>
                 </div>
-                <p class="card-note">Keys are encrypted in server RAM before hitting Neon Postgres <code>user_api_keys</code> and decrypted only during outbound calls for your session.</p>
+                <p class="card-note">Keys are encrypted before storage and decrypted only when your session calls the provider.</p>
                 <form id="vault-form" class="stacked-form">
                   <label>
                     <span>Provider</span>
                     <select id="vault-provider" class="clean-input">
-                      <option value="alumnx_mcp">Alumnx Jobs MCP URL (https://api.alumnx.com/mcp/...)</option>
+                      <option value="alumnx_mcp">Alumnx Jobs MCP URL</option>
                       <option value="gemini">Google Gemini API Key (BYOK / Credits)</option>
                       <option value="context_dev">Context.dev API Key (Public Market MCP)</option>
                       <option value="exa">Exa API Key</option>
@@ -348,25 +354,24 @@
                     <span>Secret Key / Personal MCP Link</span>
                     <input type="password" id="vault-secret" class="clean-input" placeholder="Paste key or https://api.alumnx.com/mcp/..." required autocomplete="off" />
                   </label>
-                  <button type="submit" class="btn-pill-dark full" id="btn-save-key">Encrypt &amp; Save to user_api_keys</button>
+                  <button type="submit" class="btn-pill-dark full" id="btn-save-key">Encrypt &amp; save</button>
                 </form>
-                <div class="notice-box hidden" id="vault-notice"></div>
+                <div class="notice-box hidden" id="vault-notice" role="status"></div>
               </div>
 
               <div class="card">
                 <div class="card-head">
-                  <h2>Server Environment Status (Keys Never Exposed)</h2>
-                  <span class="pill-tag">Server-Only Secrets</span>
+                  <h2>Server connections</h2>
                 </div>
-                <p class="card-note">Booleans only — raw server tokens stay strictly in backend environment variables across development and production.</p>
+                <p class="card-note">Only connection status is shown, never the server’s keys.</p>
                 <div class="env-matrix" id="env-matrix"></div>
               </div>
             </div>
 
             <div class="card">
               <div class="card-head">
-                <h2>Your Encrypted Keys in Neon Postgres (user_api_keys)</h2>
-                <span class="pill-tag blue">Masked Last-4 Only</span>
+                <h2>Your saved keys</h2>
+                <span class="pill-tag blue">Last 4 only</span>
               </div>
               <div class="table-wrap custom-scroll">
                 <table class="data-table">
@@ -389,10 +394,10 @@
       </main>
 
       <!-- RIGHT COLLAPSIBLE TELEMETRY & 3D STUDIO SIDE PANEL -->
-      <aside class="right-panel custom-scroll" id="right-panel">
+      <aside class="right-panel custom-scroll" id="right-panel" aria-label="Activity">
         <div class="rp-section">
           <div class="rp-head">
-            <span>RATE &amp; 400K TOKEN GUARD</span>
+            <span>REQUESTS LEFT / MIN</span>
             <span class="mono-dim" id="rp-rpm">20/20</span>
           </div>
           <div class="gauge-track sm"><div class="gauge-fill ember" id="rp-tok-bar"></div></div>
@@ -405,147 +410,54 @@
             <span class="sse-dot-text">LIVE</span>
           </div>
           <div class="mini-feed" id="rp-live-feed">
-            <div class="rp-empty">Send a message or probe an MCP to watch live telemetry.</div>
+            <div class="rp-empty">Send a message or test a connection to see activity here.</div>
           </div>
         </div>
 
         <div class="rp-section">
           <div class="rp-head">
-            <span>ENCRYPTION &amp; PRIVACY</span>
+            <span>PRIVACY</span>
             <span class="mono-ok">ACTIVE</span>
           </div>
           <ul class="rp-checklist">
-            <li>AES-256-GCM field vault (turns, follow_ups, user_api_keys)</li>
-            <li>PostgreSQL Row-Level Security + SHA-256 AAD</li>
-            <li>Zero-PII RAM-only PDF/DOCX parsing</li>
-            <li>Free DeepSeek V4.1 Flash + Kimi + local fallback</li>
+            <li>Chat history is encrypted.</li>
+            <li>Uploaded files are processed in memory.</li>
+            <li>Job search uses skills, experience and education.</li>
           </ul>
         </div>
 
-        <div class="rp-section">
-          <div class="rp-head">
-            <span>STUDIO 3D PIPELINE</span>
-            <span class="mono-dim">PATH TRACED</span>
-          </div>
-          <div class="studio-mini-card">
-            <img src="/assets/alumnx-beacon.webp" alt="Bloodshot Studio OpenPBR Path-Traced Beacon Render" />
-            <div class="studio-mini-meta">
-              <strong>Bloodshot Studio + Blender 5.3</strong>
-              <span>Native OpenPBR + Cycles 3D assets rendered from code in studio/</span>
-            </div>
-          </div>
-        </div>
       </aside>
     </div>
 
     <!-- ==================== PROPER PERSISTENT FOOTER ==================== -->
     <footer class="app-footer">
       <div class="footer-left">
-        <strong>Alumnx AI Labs</strong> · AI FDE Talent Hunt · Rust + Axum 0.8 + Neon Postgres 18
+        <strong>Alumnx AI Labs</strong> · FDE Talent Hunt
       </div>
       <div class="footer-links">
+        <a href="/overview">Project overview</a>
         <a href="https://alumnx.com" target="_blank" rel="noopener">alumnx.com</a>
         <a href="https://alumnx.com/jobs" target="_blank" rel="noopener">Jobs Portal</a>
         <a href="/architecture" target="_blank" rel="noopener">Architecture</a>
         <a href="mailto:support@alumnx.com">support@alumnx.com</a>
       </div>
       <div class="footer-right">
-        Living Agent: DeepSeek Free ($0/1M · 400k cap) · AES-256-GCM + RLS · Zero-PII
+        Guest access available
       </div>
     </footer>
   </div>
 
-  <!-- ==================== DEDICATED TWO-COLUMN AUTHENTICATION CARD ==================== -->
-  <div class="auth-overlay hidden" id="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-card-heading">
-    <div class="auth-card">
-      <!-- Dark Obsidian Studio Left Column (Bloodshot + Blender + Reference Video Aesthetic) -->
-      <div class="auth-visual">
-        <div class="auth-visual-top">
-          <span class="auth-kicker">ALUMNX AI LABS · NEON AUTH</span>
-          <span class="auth-pill-dark">EDDSA JWKS · RLS</span>
-        </div>
-        <div class="auth-art-wrap">
-          <img src="/assets/alumnx-beacon.webp" alt="Bloodshot Studio 3D Render" class="auth-art" />
-        </div>
-        <div class="auth-visual-copy">
-          <h3>Encrypted Identity &amp; Email Follow-Ups</h3>
-          <p>Sign in with a 15-minute Neon Auth Magic Link or Email + Password to sync threads, store personal BYOK keys in <code>user_api_keys</code>, and receive cohort follow-ups.</p>
-          <div class="auth-trust-row">
-            <span>AES-256-GCM</span>
-            <span>Zero-PII Résumés</span>
-            <span>auth@mail.myneon.app</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Crisp White Form Right Column (OpenAI + Context.dev + Alumnx Aesthetic) -->
-      <div class="auth-form-pane">
-        <div class="auth-pane-head">
-          <div>
-            <h2 id="auth-card-heading">Welcome to Alumnx FDE</h2>
-            <p>Choose Magic Link follow-up, Email sign-in, or continue immediately as an encrypted guest.</p>
-          </div>
-          <button class="btn-icon-square" id="btn-close-auth" title="Close">×</button>
-        </div>
-
-        <div class="auth-mode-tabs" role="tablist">
-          <button class="auth-tab active" data-auth-mode="magic">Magic Link</button>
-          <button class="auth-tab" data-auth-mode="signin">Sign In</button>
-          <button class="auth-tab" data-auth-mode="signup">Create Account</button>
-        </div>
-
-        <!-- Mode 1: Magic Link + Encrypted Follow-up -->
-        <form id="auth-magic-form" class="stacked-form auth-pane-form">
-          <label>
-            <span>Email address</span>
-            <input type="email" id="magic-email" class="clean-input" required placeholder="you@example.com" />
-          </label>
-          <label>
-            <span>Follow-up topic (stored AES-256-GCM encrypted)</span>
-            <input type="text" id="magic-topic" class="clean-input" maxlength="200" placeholder="e.g., AI FDE Accelerator cohort & matched jobs" />
-          </label>
-          <button type="submit" class="btn-pill-dark full" id="btn-magic-submit">Send 15-min Magic Link &amp; Save Follow-Up</button>
-        </form>
-
-        <!-- Mode 2: Email + Password Sign In -->
-        <form id="auth-signin-form" class="stacked-form auth-pane-form hidden">
-          <label>
-            <span>Email address</span>
-            <input type="email" id="signin-email" class="clean-input" required placeholder="you@example.com" />
-          </label>
-          <label>
-            <span>Password</span>
-            <input type="password" id="signin-pass" class="clean-input" required minlength="8" placeholder="••••••••" />
-          </label>
-          <button type="submit" class="btn-pill-dark full" id="btn-signin-submit">Sign In with Neon Auth</button>
-        </form>
-
-        <!-- Mode 3: Create Account -->
-        <form id="auth-signup-form" class="stacked-form auth-pane-form hidden">
-          <label>
-            <span>Full name</span>
-            <input type="text" id="signup-name" class="clean-input" required placeholder="Your name" />
-          </label>
-          <label>
-            <span>Email address</span>
-            <input type="email" id="signup-email" class="clean-input" required placeholder="you@example.com" />
-          </label>
-          <label>
-            <span>Password (min 8 chars)</span>
-            <input type="password" id="signup-pass" class="clean-input" required minlength="8" placeholder="Create a strong password" />
-          </label>
-          <button type="submit" class="btn-pill-dark full" id="btn-signup-submit">Create Encrypted Account</button>
-        </form>
-
-        <div class="notice-box hidden" id="auth-notice"></div>
-
-        <div class="auth-divider"><span>OR</span></div>
-
-        <button type="button" class="btn-outline full" id="btn-guest-continue">Continue Instantly as Encrypted Guest (HttpOnly Cookie)</button>
-      </div>
+  <dialog class="proof" aria-modal="true" aria-labelledby="proof-title">
+    <div class="proof-head">
+      <h3 id="proof-title">Passages from this section</h3>
+      <button class="proof-close" type="button" autofocus>Close</button>
     </div>
-  </div>
+    <div class="proof-passages" aria-live="polite"></div>
+    <a class="proof-src" target="_blank" rel="noopener noreferrer">Open the source document</a>
+  </dialog>
 
+  <script src="/auth-card.js"></script>
   <script src="/app.js"></script>
+  <script src="/wow.js"></script>
 </body>
 </html>

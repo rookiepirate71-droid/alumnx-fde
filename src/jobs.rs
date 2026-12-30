@@ -179,13 +179,8 @@ fn rank_jobs(jobs: Vec<ParsedJob>, profile: Option<&resume::Profile>) -> Vec<(u6
                     _ => 0,
                 };
                 let score = if job_skills.is_empty() {
-                    // When portal omits explicit skill tags, score on title/text overlap against resume skills
-                    let fallback_matched = p
-                        .skills
-                        .iter()
-                        .filter(|s| full.to_lowercase().contains(&s.to_lowercase()))
-                        .count() as u64;
-                    rank::fit(fallback_matched.max(1), p.skills.len().clamp(1, 5) as u64, missing_years)
+                    // Not enough evidence to score: never invent a match.
+                    0
                 } else {
                     rank::fit(matched.len() as u64, job_skills.len() as u64, missing_years)
                 };
@@ -322,10 +317,10 @@ pub async fn search(
     let mut summary_lines = Vec::new();
     if let Some(ref p) = profile {
         summary_lines.push(format!(
-            "Analyzed your résumé in memory (zero PII stored): {} skill(s){}{}.",
+            "Your résumé: {} skills{}{}.",
             p.skills.len(),
             p.years
-                .map(|y| format!(", ~{y} yrs experience"))
+                .map(|y| format!(", about {y} years of experience"))
                 .unwrap_or_default(),
             if p.degrees.is_empty() {
                 String::new()
@@ -352,7 +347,7 @@ pub async fn search(
 
     let Some(raw) = mcp::job_search(&app.http, mcp_url, &query_text, profile.is_some()).await else {
         summary_lines.push(
-            "I couldn't reach the Alumnx Jobs MCP portal right now. Check that ALUMNX_MCP_URL is valid (https://api.alumnx.com/mcp/<id>) and retry."
+            "I couldn't reach the Alumnx Jobs MCP portal right now. Check your Alumnx Jobs link and retry."
                 .into(),
         );
         let mut r = Reply::new("Jobs", &summary_lines.join("\n\n"));
@@ -373,15 +368,19 @@ pub async fn search(
     let ranked = rank_jobs(parsed, profile.as_ref());
     let top_n = ranked.into_iter().take(6).collect::<Vec<_>>();
     summary_lines.push(format!(
-        "Found and ranked {} matching role(s) from Alumnx Jobs (read-only MCP + deterministic Rust fit scoring):",
-        top_n.len()
+        "Alumnx Jobs returned these roles ({} shown).{}",
+        top_n.len(), if profile.is_some() { " Ranked by listed skills and experience." } else { "" }
     ));
 
     let mut links = Vec::new();
     for (score, job, matched, missing, missing_years) in &top_n {
         let mut note_parts = Vec::new();
         if profile.is_some() {
-            note_parts.push(format!("Fit {score}%"));
+            if matched.is_empty() && missing.is_empty() {
+                note_parts.push("Insufficient skill data".into());
+            } else {
+                note_parts.push(format!("Fit {score}%"));
+            }
         }
         if !job.company.is_empty() {
             note_parts.push(job.company.clone());
@@ -454,7 +453,7 @@ pub async fn market_context(
     .await
     else {
         let note = if effective_key.is_none() {
-            format!("Context.dev MCP connected to mcp.context.dev/mcp (2025-06-18), but keyless search is rate-limited on this IP. Add your Context.dev API key in Vault / Keys (encrypted with AES-256-GCM) to unlock live \"{safe_topic}\" market lookups. Zero private chat or résumé PII was sent.")
+            format!("Context.dev did not return live market results for \"{safe_topic}\". Try again later or add a Context.dev API key in API Vault.")
         } else {
             "Context.dev public market lookup couldn't complete right now. No private chat or résumé data was shared.".into()
         };
@@ -465,7 +464,7 @@ pub async fn market_context(
         format!("Context.dev public search returned no public links for \"{safe_topic}\".")
     } else {
         format!(
-            "Live public career context for \"{safe_topic}\" via dedicated Context.dev MCP (sanitized public title only — zero chat or résumé PII sent):"
+            "Live public career context for \"{safe_topic}\" via dedicated Context.dev MCP (filtered public topic):"
         )
     };
     let mut r = Reply::new("Market", &text);
@@ -477,6 +476,13 @@ pub async fn market_context(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn no_score_without_evidence() {
+        let listing = parse_jobs(&json!({"jobs":[{"title":"Consultant", "company":"Example", "url":"https://alumnx.com/jobs/3","description":"Open to applicants"}]}));
+        let p=resume::Profile{skills:vec!["Python"],years:None,degrees:vec![]};
+        assert_eq!(rank_jobs(listing,Some(&p))[0].0,0);
+    }
 
     #[test]
     fn ranks_best_skill_fit_first() {

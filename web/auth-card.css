@@ -1,0 +1,36 @@
+@font-face{font-family:Jakarta;font-weight:500;font-display:swap;src:url(/auth/plus-jakarta-sans-latin-500-normal.woff) format("woff")}
+@font-face{font-family:Jakarta;font-weight:700;font-display:swap;src:url(/auth/plus-jakarta-sans-latin-700-normal.woff) format("woff")}
+@font-face{font-family:Jakarta;font-weight:800;font-display:swap;src:url(/auth/plus-jakarta-sans-latin-800-normal.woff) format("woff")}
+.ax-auth{--navy:#0b1f4b;--orange:#f97316;--orange-ink:#c2410c;--peach:#ffede0;--line:#e5e7eb;--muted:#4b5563;box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;overflow:auto;color:var(--navy);font:500 15px/1.55 Jakarta,"Plus Jakarta Sans",system-ui,sans-serif;background:rgba(11,31,75,.56);backdrop-filter:blur(4px)}
+.ax-auth::backdrop{background:transparent}
+.ax-auth[open]{display:flex}
+.ax-auth *{box-sizing:border-box;margin:0}
+.ax-auth [hidden]{display:none!important}
+.ax-auth .ax-card{flex:none;margin:auto;display:grid;grid-template-columns:1fr 1fr;width:min(980px,100%);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 10px 30px #0b1f4b1f,0 24px 64px rgba(11,31,75,.28)}
+.ax-auth .ax-l{min-width:0;padding:32px;display:flex;flex-direction:column;gap:16px}
+.ax-auth .ax-logo{display:block;width:123px;height:auto}
+.ax-auth h1{font-size:31px;font-weight:500;line-height:1.2;letter-spacing:-.035em;color:var(--navy)}
+.ax-auth mark{background:var(--peach);color:var(--orange-ink);border-radius:6px;padding:0 4px}
+.ax-auth ul{padding-left:18px;color:var(--muted);font-size:14px}
+.ax-auth li{margin:6px 0}
+.ax-auth li::marker{color:var(--orange)}
+.ax-auth form{display:grid;gap:8px;margin-top:auto}
+.ax-auth input,.ax-auth button{font:inherit;font-size:14px;width:100%;border-radius:6px;padding:13px 16px}
+.ax-auth input{border:1px solid var(--line);color:var(--navy);background:#fff}
+.ax-auth input::placeholder{color:#6b7280}
+.ax-auth button{border:1px solid transparent;background:var(--navy);color:#fff;font-weight:800;cursor:pointer}
+.ax-auth button:hover:not(:disabled){filter:brightness(1.25)}
+.ax-auth button:disabled{opacity:.6;cursor:wait}
+.ax-auth .ax-ghost{background:#fff;color:var(--navy);border-color:var(--navy);border-radius:50px}
+.ax-auth .ax-ghost:hover:not(:disabled){background:var(--peach);filter:none}
+.ax-auth .ax-link{background:none;color:var(--orange-ink);padding:2px}
+.ax-auth .ax-link:hover:not(:disabled){filter:none;text-decoration:underline}
+.ax-auth :focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.ax-auth .ax-msg{min-height:20px;font-size:12px;color:var(--orange-ink)}
+.ax-auth .ax-r{position:relative;min-height:620px;background:#0a1e4a}
+.ax-auth video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ax-auth .ax-round{position:absolute;right:14px;width:36px;height:36px;padding:0;border-radius:8px;background:#0007;color:#fff;display:grid;place-items:center;line-height:1}
+.ax-auth .ax-x{top:14px}
+.ax-auth .ax-p{bottom:14px}
+@media(max-width:720px){.ax-auth .ax-card{grid-template-columns:1fr}.ax-auth .ax-r{order:-1;min-height:360px}.ax-auth video{object-fit:contain}}
+@media(max-width:420px){.ax-auth{padding:10px}.ax-auth .ax-l{padding:22px 18px}.ax-auth h1{font-size:26px}.ax-auth .ax-r{min-height:300px}}

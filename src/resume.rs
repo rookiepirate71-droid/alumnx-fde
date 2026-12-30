@@ -83,7 +83,14 @@ fn word(bytes:Bytes)->Option<String>{
 }
 
 async fn pdf(bytes:Bytes)->Option<String>{
-    let mut child=Command::new("pdftotext").args(["-f","1","-l","12","-enc","UTF-8","-","-"])
+    // Xpdf (shipped with some Windows tools) cannot read PDF bytes from stdin.
+    // Pin a trusted Poppler executable on mixed installations. Never write uploads to disk.
+    let tool=match std::env::var_os("PDFTOTEXT_BIN") {
+        Some(path) if std::path::Path::new(&path).is_absolute()=>path,
+        Some(_)=>return None,
+        None=>"pdftotext".into(),
+    };
+    let mut child=Command::new(tool).args(["-f","1","-l","12","-enc","UTF-8","-","-"])
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .env_clear().kill_on_drop(true).spawn().ok()?;
     let mut input=child.stdin.take()?;

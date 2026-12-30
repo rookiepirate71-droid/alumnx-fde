@@ -1,64 +1,84 @@
 # Alumnx AI Labs — Architecture Form Submission Answers
 
-Form: `https://forms.gle/6LDgVJLk9NKWiH869`
-Deadline: **2 Jan 2027, 23:59:59 IST**
+Form: `https://forms.gle/6LDgVJLk9NKWiH869` — submit by **2 January 2027** (the guide gives the date only, no time).
+Deliverables form: `https://forms.gle/qhPwLFgRcu87NuwNA` — final deadline **Sunday, 3 January 2027, 23:59:59 IST**.
+Required deliverables: GitHub repository URL (this README explains how to run it), deployed application URL (guest access enabled; no test login needed), and a **2–3 minute explanation video** viewable by anyone with the link.
+
 Deliverables in repo:
-- Static ultra-high-res flowchart PNG (5760×3870): `docs/architecture/agent-architecture.png`
-- Interactive zoomable flowchart HTML: `docs/architecture/agent-architecture.html`
+- Static ultra-high-res flowchart PNG (5760×4500): `docs/architecture/agent-architecture.png`
+- Interactive zoomable flowchart HTML: `docs/architecture/agent-architecture.html` (also at `/architecture`)
 - Vector flowchart SVG: `docs/architecture/agent-architecture.svg`
+- Print sheet HTML: `docs/architecture/agent-architecture-print.html`
+- Deployed application: pending deployment (guest access — click **Continue as guest**; no test credentials needed)
+- Explanation video (2–3 min, link-viewable): pending publication
+- GitHub repository: https://github.com/rookiepirate71-droid/alumnx-fde
+- Automated security/eval evidence: `tests/hardening_eval.rs` · `docs/EVAL_REPORT.md`
 
 ---
 
 ## 1. Your agent
 *What your agent does to solve the problem statement.*
 
-Alumnx FDE Assistant is a WhatsApp-style conversational AI agent built in Rust (Axum 0.8 + Tokio) and Neon Serverless Postgres 18 that delivers all three scopes of the Alumnx AI Labs problem statement:
+A student sees different launch dates in two official documents: 28 vs 29 December 2026 for the Talent Hunt launch and 6 vs 7 January 2027 for results. Our assistant shows both sources and the submission deadline they agree on (3 January 2027, 23:59:59 IST). In the same chat a student can compare course fees, ask follow-up questions, or upload a PDF or Word résumé for current roles. Unsupported questions get a support contact instead of an invented answer.
 
-1. Grounded Knowledge Base Q&A & Multi-Turn Memory (Scope 1): Answers questions about Alumnx AI Labs, the AI FDE Accelerator, programs, fees, careers, and Talent Hunt dates strictly from 54 curated facts extracted from the official Alumnx Knowledge Base and Participant Guide. Every reply returns verifiable `#heading=` document citations, flags date discrepancies transparently, and strictly abstains to `support@alumnx.com` when a question is outside the KB (zero hallucination). Persistent multi-turn conversations remember the last 5 turns and store all payloads encrypted with AES-256-GCM + PostgreSQL Row-Level Security (RLS).
-
-2. Zero-PII In-Memory Résumé Analysis & Deterministic Job Matching (Scope 2): Candidates drop PDF or DOCX résumés (up to 4 MB) inline in chat. The Rust backend parses documents strictly in RAM (Poppler `pdftotext` with `env_clear()` for PDF; `quick-xml` with ZIP-bomb/macro guards for DOCX), extracting only non-PII skills, years of experience, and degrees — names, emails, phones, and file bytes are never persisted or sent to LLMs/MCPs. Extracted skills query the Alumnx Jobs MCP read-only (`search_jobs_by_resume` / `search_jobs_by_keyword`; `post_job` blocked by code allowlist), and a deterministic native Rust ranker (`95 ms / 20M scores`) ranks open roles with clear match explanations.
-
-3. Live Analytics, Dual-Source Sentiment, Rate Limiting & Privacy Controls (Scope 3): A real-time dashboard tracks question categories, latency, and exact per-query and per-conversation input/output tokens and USD costs, strictly separating Human Provided Feedback (`Happy` / `Neutral` / `Not happy`) from AI Evaluated Sentiment. The agent also includes live SSE API monitoring, an interactive MCP Library with live tool probing, a 20 RPM + 400,000-token sliding budget guard, a dedicated Neon Auth card (15-min Magic Link & Email/Password follow-ups), and a dedicated AES-256-GCM encrypted `user_api_keys` BYOK vault where server keys never leave backend memory.
-
----
+1. Grounded chat. The model picks evidence from a 54-entry catalogue. Rust resolves valid IDs to reviewed text and source links. The student can reopen a conversation, see its token usage, or delete it. A sourced answer still needs checking: the model can choose the wrong record, so every answer carries its source link and a non-invasive Proof Drawer shows the stored passage in-app.
+2. Job matching. A file up to 4 MB is parsed in memory. Only skills, years of experience and education go into the résumé query. The original document is not saved. The encrypted reply retains the structured profile and job links. Each ranked role shows matching skills and gaps; the percentage is a comparison with the listing, not a probability of getting hired.
+3. Analytics. A human rating is optional. The agent classifies the tone of the incoming message separately. Unrated replies do not count as neutral ratings. Topic counts, stage tokens, conversation totals, model costs, human feedback distribution, AI-evaluated sentiment distribution and latency make a run inspectable.
+4. Guest access, optional sign-in. The app is usable immediately as a guest; no test login is needed. The AlumnxAuth modal (with looping brand video `/alumnx-loop.mp4`) offers magic link, password, or Continue as guest. A "Take the 90-second tour" control runs three guided probes: a cited answer, an honest "I don't know", and a résumé match.
 
 ## 2. Architecture
-*The process flow and how the main pieces connect, in a flowchart style.*
 
-[1] User (Browser: Chat, Résumé Drop, Auth Card, Analytics, Live Monitor, MCP Library, API Vault)
-  -> [2] Security, Rate & Crypto Guard (Rust/Axum `protect()` + `ratelimit.rs` + `crypto.rs`): verifies `HttpOnly SameSite=Strict` session cookie or Neon Auth EdDSA JWKS JWT, CSRF/Origin/CSP headers, enforces 20 req/min + 400,000-token sliding window, and computes `SHA-256` `owner_hash` AAD for AES-256-GCM encryption.
-  -> [3] Rust Agent Orchestrator (`main.rs` + `agent.rs` + `jobs.rs`, Semaphore(8)): decrypts last 5 turns from Neon Postgres 18 for multi-turn context and dispatches parallel tasks via `tokio::join!`:
-     - [4a] Answer Selection & Intent Router -> Neon AI Gateway running FREE `deepseek-v4-1-flash-1214-fast` ($0/1M, 393k output class) with automatic fallback to FREE `kimi-k3-1-pro-fast` ($0/1M) -> local lexical KB fallback (and automatic switch to Google Gemini when `GEMINI_API_KEY` or user's encrypted BYOK Gemini key in `user_api_keys` is configured). Selects 1–3 curated Fact IDs from `knowledge.json` (54 facts) with `#heading=` links, or abstains to `support@alumnx.com`, or routes to an isolated MCP tool.
-     - [4b] Parallel AI Sentiment Classifier -> runs concurrently on FREE `deepseek-v4-1-flash-1214-fast` (with Kimi/lexicon fallback) to score `happy` / `neutral` / `unhappy` independently from human ratings.
-  -> [5] Isolated Tool & Résumé Pipelines (Hard PII Firewall):
-     - [5a] Résumé Upload (`POST /api/resume`) -> In-Memory Zero-PII Parser (`resume.rs`: PDF `pdftotext` / DOCX `quick-xml`) -> strips all PII -> Read-Only Alumnx Jobs MCP (`api.alumnx.com/mcp/<id>`, `post_job` blocked) -> Deterministic Native Rust Fit Ranker (`rank.rs`: `(100*matched/listed) - min(exp_gap*8, 50)`) -> ranked job cards.
-     - [5b] Public Alumnx Articles -> Dedicated Exa Public MCP (`mcp.exa.ai`, `web_search_advanced_exa`, domain-pinned `alumnx.com` only, zero PII).
-     - [5c] Public Role/Market Context -> Dedicated Context.dev MCP (`mcp.context.dev/mcp`, `2025-06-18`, strictly PII-stripped role titles only).
-  -> [6] Encrypted Storage & Live Telemetry:
-     - Writes AES-256-GCM encrypted rows (`question_enc`, `reply_enc`, `email_enc`, `topic_enc`, `secret_enc`) into Neon Serverless Postgres 18 (`turns`, `follow_ups`, `user_api_keys`, `api_events` — all RLS-enforced with `REVOKE ALL FROM PUBLIC`, `sslmode=verify-full`).
-     - Streams real-time call status, latency, fallback state, tokens, and USD cost over SSE (`GET /api/monitor/stream`) to the Live Monitor and aggregates Scope 3 Analytics (`GET /api/analytics`).
-  -> [7] Optional Identity & Email Follow-Ups: Neon Auth (Managed Better Auth on `br-wispy-queen-br98p6oe`, `neon_auth."user"`, EdDSA JWKS, `auth@mail.myneon.app` 15-min Magic Links & Email/Password) syncs threads and encrypted follow-ups without blocking anonymous guest usage.
+Browser → Rust/Axum → session and rate checks → conversation context from Neon Postgres.
 
----
+- Chat: run selection and sentiment concurrently. The configured inference lane picks 1–3 evidence IDs: Gemini 2.5 Flash when a server or user key is set, local Qwen3-1.7B via llama.cpp when `LOCAL_LLM_PORT` is set, or a Neon AI Gateway model only when both configured models are verifiably $0/$0 per 1M at startup. Rust validates the IDs and returns reviewed text with links. Missing evidence leads to support. When inference is unavailable, deterministic lexical retrieval (`lexical-kb-v1`) answers and `lexicon-v1` sentiment is recorded.
+- Upload: parse a text PDF or DOCX → build a structured profile → communicate with the host-pinned Alumnx Jobs MCP → score and sort matches in Rust. Search tools only; the assistant cannot post a job or apply on anyone's behalf.
+- Sources: Exa looks up public Alumnx articles. A separate optional Context.dev route can search a role; a successful handshake alone does not guarantee search access.
+- Data: save the question and structured reply as encrypted fields with owner-bound authenticated encryption. Keep stage usage and feedback for analytics. Serve event summaries and a server-sent event stream to the monitor. Files stay out of storage. Postgres RLS policies are enforced with `FORCE ROW LEVEL SECURITY` and every query runs in a transaction bound to the session's `owner_hash`.
 
-## 3. Your tools
-*The APIs, models and services your agent uses.*
+The runtime has a separate landing page (`/overview`), chat (`/`), engineering guide (`/stack.html`) and interactive diagram (`/architecture`). Eight processing slots, a five-second queue limit and a six-connection SQLx pool bound the single-instance design. HTTP 429 and 503 responses tell callers when to retry. The target is 200–300 daily users, not a sustained-load certification.
 
-- Core Runtime & Backend: Rust (Edition 2024), Axum 0.8, Tokio, SQLx 0.9, Reqwest 0.13, `aes-gcm` (AES-256-GCM field vault), `ed25519-dalek` (EdDSA JWKS verification), `sha2` (owner_hash AAD), `quick-xml` + `zip` (DOCX parser), Poppler `pdftotext` (sandboxed PDF parser).
-- LLMs & Inference APIs:
-  - Neon AI Gateway (`https://br-wispy-queen-br98p6oe-api.ai.c-6.ap-southeast-1.aws.neon.tech`, OpenAI-compatible API, startup rate verification against `neon.com/models.json`).
-  - Living Agent Primary Model (Answer Selection + Parallel Sentiment): `deepseek-v4-1-flash-1214-fast` ($0.00/1M input & output, ~400k output token window).
-  - Automatic Free Upstream Fallback: `kimi-k3-1-pro-fast` ($0.00/1M input & output) -> deterministic local lexical KB & lexicon sentiment fallback.
-  - Gemini API Drop-In / BYOK (`generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash`): activates automatically via server `GEMINI_API_KEY` (for Alumnx Gemini API credits) or user's encrypted key in `user_api_keys`.
-- Database, Auth & Encryption:
-  - Neon Serverless Postgres 18 (Project `dark-wave-72648751`, `aws-ap-southeast-1`, TLS 1.3 `VerifyFull`, Row-Level Security across `turns`, `follow_ups`, `user_api_keys`, `api_events`).
-  - Neon Auth (Managed Better Auth, live EdDSA JWKS, Email + Password, Email OTP, 15-minute Magic Links via `auth@mail.myneon.app`, Google OAuth).
-- Model Context Protocol (MCP 2025-06-18 Streamable HTTP) Servers (3 Isolated Routes):
-  - Alumnx Jobs MCP (`https://api.alumnx.com/mcp/<id>` — host-pinned, read-only `search_jobs_by_resume` & `search_jobs_by_keyword`, `post_job` unreachable).
-  - Exa Public MCP (`https://mcp.exa.ai/mcp?tools=web_search_advanced_exa` — domain-pinned to `alumnx.com` articles, zero PII).
-  - Context.dev MCP (`https://mcp.context.dev/mcp` — public role & hiring context, strictly PII-stripped topics only).
-- Frontend, Visualization & 3D Studio Pipeline:
-  - Single-binary Studio Web UI (`web/index.html`, `app.css`, `app.js`, SSE live monitor, Dedicated Auth Card, MCP Library, Encrypted API Vault).
-  - Code-generated Interactive & 5760×3870 Static Architecture Diagram (`docs/architecture/render.mjs` + headless Chrome).
-  - Headless Blender 5.3.1 Cycles (`studio/blender_emblem.py`) and Bloodshot Studio OpenPBR Path Tracer (`studio/alumnx_beacon.blood`) for 3D UI studio assets.
-  - GitHub (`rookiepirate71-droid/alumnx-fde`) + Docker container deployment.
+## 3. Tools
+
+Engineering only: Hermes Kanban and advanced delegation tracked the work. SiYuan recorded handoffs. Node.js message-layer connects the team over MCP, REST and WebSocket using a separate Neon database. Neither the board nor team messages are in the runtime path. See [the stack and skills inventory](stack.html) for development, verification and video tooling. The two Neon projects share a delayed billing threshold, not a fixed-price guarantee.
+
+
+- Rust, Axum, Tokio, SQLx, reqwest, a browser SPA, and server-sent events.
+- Local demo inference is Qwen3-1.7B via llama.cpp on loopback (`LOCAL_LLM_PORT`), with no per-token API fee. A server or user Gemini key (Gemini 2.5 Flash, metered at $0.30 input / $2.50 output per 1M) enables provider answer selection. Automatic Neon Gateway inference runs only if both configured models (`deepseek-v4-1-flash-1214-fast`, `kimi-k3-1-pro-fast`) show $0 input and $0 output in `neon.com/models.json` at startup; on 29 Dec 2026 they list $0.50/$2.00 and $4.00/$20.00 per 1M, so the gate fails closed and a deployment without `LOCAL_LLM_PORT` or `GEMINI_API_KEY` answers from deterministic `lexical-kb-v1` retrieval with `lexicon-v1` sentiment. This is not a claim of free infrastructure.
+- Neon Postgres 18 (Lakebase), AES-256-GCM fields with `owner_hash` AAD, row-level security with `FORCE ROW LEVEL SECURITY`, optional Neon Auth, and a scoped encrypted `user_api_keys` vault (BYOK).
+- Poppler (`pdftotext` with `env_clear()`, 6 s timeout, 256 KB cap), quick-xml and ZIP parsing. Alumnx Jobs MCP with read-only `search_jobs_by_resume` and `search_jobs_by_keyword` and host pinning. Exa for public Alumnx posts. Context.dev is optional and did not provide keyless results during testing.
+
+## 4. Rubric map (100 points)
+
+| Guide area | Points | Evidence |
+|---|---:|---|
+| Working product | 30 | Local release (guest access; public URL pending): Scopes 1–3 — grounded chat, résumé → ranked jobs, dashboard + feedback |
+| Answer and job-match quality | 25 | 54-entry `knowledge.json` with `#heading=` source links; abstains to `support@alumnx.com`; deterministic fit score with matched/missing skills |
+| Technical decisions | 20 | README "Design Decisions & Trade-offs": Rust/Axum concurrency, evidence-ID grounding, read-only MCP, in-memory parsing, AES-256-GCM + RLS/FORCE RLS |
+| Architecture, video and explanation | 15 | Interactive architecture (`docs/architecture/agent-architecture.html`), 5760×4500 PNG, and the 2–3 minute explanation video |
+| Cost and security | 10 | Per-stage/per-thread `nano_usd`, 20 RPM + 400k tokens per hour, AES-256-GCM + RLS/FORCE RLS, encrypted BYOK vault, résumés never stored, keys in env vars |
+
+## 5. Explanation video (2:50)
+
+1. **0:00–0:14** Compare the launch dates in the two official documents.
+2. **0:14–0:52** Ask about the conflict, follow the evidence IDs through Rust, inspect a source and see the support handoff.
+3. **0:52–1:15** Compare fees, reopen the conversation and check placement terms.
+4. **1:15–1:59** Parse a fictional résumé, search for roles and explain the 100% and 75% fit scores.
+5. **1:59–2:32** Compare explicit ratings with estimated tone and check the first question’s token counts against its receipt.
+6. **2:32–2:50** Separate local model fees from hosting costs and confirm the shared submission deadline.
+
+`Alumnx-Explanation.mp4` (2:50) is the short submission cut. `Alumnx-Walkthrough.mp4` (6:00) is supplemental. Both include English captions. Release footage and the earlier local-model run are labeled separately. The sample résumé is fictional. Publish only reviewed video files, never the workspace, credentials or private MCP URL.
+
+## 6. Security hardening (OWASP-informed & PostgreSQL FORCE RLS)
+
+| Area | Control |
+|---|---|
+| Access control | `owner_hash = SHA-256(uuid)` scoping, RLS `USING`/`WITH CHECK` on all four tables, `FORCE ROW LEVEL SECURITY`, `REVOKE ALL FROM PUBLIC`, every query in a `set_config('app.owner_hash', …)` transaction |
+| Cryptography | AES-256-GCM field encryption with 96-bit random nonces and `owner_hash` AAD; Postgres TLS `verify-full`; unique-nonce, tamper and cross-owner AAD tests |
+| Injection | SQLx bound parameters; JSON validation of model output; evidence-ID allowlist; ZIP/VBA/DOCTYPE and pdftotext stream guards |
+| Auth & session | HttpOnly `SameSite=Strict` cookies (+`Secure` off-loopback), EdDSA JWKS verification, `x-alumnx` + Origin + `Sec-Fetch-Site` CSRF guard, 15-minute magic links |
+| Resource limits | 20 RPM + 400,000-token hourly window per owner, auth/key/probe rate limits, `Semaphore(8)`, body limits, 6 s `pdftotext` timeout, 256 KB stdout cap |
+| Prompt injection / LLM | Untrusted-data framing, evidence-ID grounding with support handoff, sentiment classified independently of human rating, PII sanitizer for public MCP queries |
+| SSRF / outbound | Host pinning to `api.alumnx.com`, redirects disabled, MCP tool allowlist (`post_job` unreachable), Exa domain pin, Context.dev sanitized topics |
+| Headers & privacy | Strict CSP (`frame-ancestors 'none'`), `nosniff`, `no-referrer`, `Permissions-Policy`, `no-store`, zero third-party ad trackers, résumé bytes never persisted |
+
+Verification: `tests/hardening_eval.rs` (OWASP-informed adversarial + golden RAG eval suite) and `docs/EVAL_REPORT.md` (measured results); opt-in read-only Jobs probe in `tests/jobs_readonly.rs`.

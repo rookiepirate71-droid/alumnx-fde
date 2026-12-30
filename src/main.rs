@@ -41,6 +41,8 @@ struct App {
     db: PgPool,
     http: reqwest::Client,
     gateway: String,
+    neon_free: bool,
+    local_port: Option<u16>,
     token: String,
     gemini_key: Option<String>,
     gemini_model: String,
@@ -55,6 +57,7 @@ struct App {
     allowed_origin: Option<String>,
     secure_cookie: bool,
     slots: Semaphore,
+    burst: ratelimit::BurstLimiter,
 }
 
 type Shared = Arc<App>;
@@ -124,6 +127,131 @@ const BUSY: Error = (
     StatusCode::TOO_MANY_REQUESTS,
     "Rate limit or 400k token budget reached. Please retry in a moment.",
 );
+
+/// Max wait for a concurrency slot before the server sheds the request (503).
+const SLOT_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
+/// Distinct overload text: slot saturation is 503, never the 429 BUSY string.
+const OVERLOAD: &str = "The agent is at capacity. Please retry in a couple of seconds.";
+const BURST_BLOCKED: &str = "Too many requests. Please wait a minute and retry.";
+
+/// Bounded slot acquisition with load shedding: requesters waiting longer than
+/// SLOT_ACQUIRE_TIMEOUT get HTTP 503 + `Retry-After: 2` instead of queuing
+/// forever (OWASP LLM06:2026 — unbounded consumption).
+async fn acquire_slot(app: &App) -> Result<tokio::sync::SemaphorePermit<'_>, Response> {
+    match tokio::time::timeout(SLOT_ACQUIRE_TIMEOUT, app.slots.acquire()).await {
+        Ok(Ok(permit)) => Ok(permit),
+        _ => Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            [(header::RETRY_AFTER, HeaderValue::from_static("2"))],
+            OVERLOAD,
+        )
+            .into_response()),
+    }
+}
+
+/// Begins a transaction and binds the caller's tenancy setting so every
+/// statement against a tenant table is scoped by FORCE RLS (fail-closed).
+/// Every tenant query must run inside one of these.
+async fn begin_owner_tx(
+    app: &App,
+    owner_hex: &str,
+) -> Result<sqlx::Transaction<'static, sqlx::Postgres>, Error> {
+    let mut tx = app.db.begin().await.map_err(db_error)?;
+    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
+        .bind(owner_hex)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    Ok(tx)
+}
+
+/// Attaches burst-limiter rate headers + Retry-After to a response.
+fn attach_burst_headers(resp: &mut Response, st: &ratelimit::BurstStatus) {
+    let h = resp.headers_mut();
+    for (k, v) in [
+        ("x-ratelimit-limit", st.limit.to_string()),
+        ("x-ratelimit-remaining", st.remaining.to_string()),
+        ("x-ratelimit-reset", st.reset_in_secs.to_string()),
+    ] {
+        if let Ok(hv) = HeaderValue::from_str(&v) {
+            h.insert(k, hv);
+        }
+    }
+    if let Ok(hv) = HeaderValue::from_str(&st.reset_in_secs.min(60).to_string()) {
+        h.insert(header::RETRY_AFTER, hv);
+    }
+}
+
+/// Emits an in-memory monitor event AND persists it to `api_events`
+/// (Lane 1 BUG-7 — those paths only emitted, so /api/monitor/summary undercounted).
+async fn emit_and_persist(
+    app: &App,
+    id: &SessionIdentity,
+    route: &str,
+    method: &str,
+    status: u16,
+    latency_ms: u64,
+    provider: &str,
+    model: &str,
+    fallback_used: bool,
+    input_tokens: u64,
+    output_tokens: u64,
+    nano_usd: u64,
+) {
+    let ev = app.monitor.emit(
+        id.owner_hash,
+        route,
+        method,
+        status,
+        latency_ms,
+        provider,
+        model,
+        fallback_used,
+        input_tokens,
+        output_tokens,
+        nano_usd,
+    );
+    persist_api_event(app, id, &ev).await;
+}
+
+/// Idempotent boot DDL that converges an existing database onto the
+/// fail-closed FORCE RLS posture (schema.sql is the fresh-install source).
+const RLS_BOOT_DDL: &str = r#"
+ALTER TABLE turns FORCE ROW LEVEL SECURITY;
+ALTER TABLE follow_ups FORCE ROW LEVEL SECURITY;
+ALTER TABLE user_api_keys FORCE ROW LEVEL SECURITY;
+ALTER TABLE api_events FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS turns_owner_isolation ON turns;
+CREATE POLICY turns_owner_isolation ON turns
+    USING ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') )
+    WITH CHECK ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') );
+DROP POLICY IF EXISTS follow_ups_owner_isolation ON follow_ups;
+CREATE POLICY follow_ups_owner_isolation ON follow_ups
+    USING ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') )
+    WITH CHECK ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') );
+DROP POLICY IF EXISTS user_api_keys_owner_isolation ON user_api_keys;
+CREATE POLICY user_api_keys_owner_isolation ON user_api_keys
+    USING ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') )
+    WITH CHECK ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') );
+DROP POLICY IF EXISTS api_events_owner_isolation ON api_events;
+CREATE POLICY api_events_owner_isolation ON api_events
+    USING ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') )
+    WITH CHECK ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') );
+"#;
+
+/// Fail closed: if RLS cannot be enforced at boot, do not serve.
+async fn ensure_rls(db: &PgPool) -> Result<(), sqlx::Error> {
+    sqlx::raw_sql(RLS_BOOT_DDL).execute(db).await?;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    if let Err(e) = tokio::signal::ctrl_c().await {
+        eprintln!("Failed to install Ctrl+C handler: {e}");
+        return;
+    }
+    println!("Shutdown signal received — draining in-flight requests and SSE streams.");
+}
 
 fn parse_cookie_uuid(headers: &HeaderMap) -> Option<Uuid> {
     headers
@@ -254,7 +382,7 @@ async fn protect(State(app): State<Shared>, req: Request, next: Next) -> Respons
     let path = req.uri().path();
     let is_health = path == "/api/health";
     let is_sse = path == "/api/monitor/stream";
-    let is_arch = path == "/architecture";
+
     if path.starts_with("/api/") && !is_health && !is_sse {
         let missing_header = h.get("x-alumnx").is_none_or(|v| v != "1");
         let bad_fetch_site = h
@@ -279,21 +407,68 @@ async fn protect(State(app): State<Shared>, req: Request, next: Next) -> Respons
         }
     }
 
-    let csp = if is_arch {
-        "default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
-    } else {
-        "default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-    };
+    let csp = "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
     for (name, value) in [
         ("content-security-policy", csp),
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
-        ("cache-control", "no-store"),
         ("permissions-policy", "camera=(), microphone=(), geolocation=()"),
     ] {
         r.headers_mut().insert(name, value.parse().unwrap());
     }
+    if !r.headers().contains_key(header::CACHE_CONTROL) {
+        r.headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
     r
+}
+
+static AUTH_LOOP_MP4: &[u8] = include_bytes!("../web/auth/alumnx-loop.mp4");
+
+async fn serve_auth_video(headers: HeaderMap) -> Response {
+    let total = AUTH_LOOP_MP4.len();
+    if let Some(range) = headers.get(header::RANGE).and_then(|v| v.to_str().ok()) {
+        if let Some(spec) = range.strip_prefix("bytes=") {
+            let first = spec.split(',').next().unwrap_or("");
+            if let Some((s, e)) = first.split_once('-') {
+                let start = s.parse::<usize>().ok();
+                let end = if e.is_empty() {
+                    Some(total.saturating_sub(1))
+                } else {
+                    e.parse::<usize>().ok().map(|v| v.min(total.saturating_sub(1)))
+                };
+                if let (Some(a), Some(b)) = (start, end) {
+                    if a <= b && a < total {
+                        let slice = &AUTH_LOOP_MP4[a..=b];
+                        let cr = format!("bytes {a}-{b}/{total}");
+                        return (
+                            StatusCode::PARTIAL_CONTENT,
+                            [
+                                (header::CONTENT_TYPE, HeaderValue::from_static("video/mp4")),
+                                (header::ACCEPT_RANGES, HeaderValue::from_static("bytes")),
+                                (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=86400")),
+                                (header::CONTENT_RANGE, HeaderValue::from_str(&cr).unwrap()),
+                                (header::CONTENT_LENGTH, HeaderValue::from_str(&slice.len().to_string()).unwrap()),
+                            ],
+                            slice,
+                        )
+                            .into_response();
+                    }
+                }
+            }
+        }
+    }
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, HeaderValue::from_static("video/mp4")),
+            (header::ACCEPT_RANGES, HeaderValue::from_static("bytes")),
+            (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=86400")),
+            (header::CONTENT_LENGTH, HeaderValue::from_str(&total.to_string()).unwrap()),
+        ],
+        AUTH_LOOP_MP4,
+    )
+        .into_response()
 }
 
 fn attach_rate_headers(resp: &mut Response, st: &ratelimit::RateStatus) {
@@ -320,9 +495,11 @@ async fn health(State(app): State<Shared>) -> Output {
         "status": if db_ok { "ok" } else { "degraded" },
         "database": db_ok,
         "encryption": "AES-256-GCM + TLS 1.3 VerifyFull + RLS",
-        "living_agent_model": agent::CHAT_FREE_PRIMARY,
-        "living_agent_fallback": agent::CHAT_FREE_FALLBACK,
-        "living_agent_cost_per_1m": 0.0,
+        "living_agent_model": agent::model_label(&app),
+        "living_agent_fallback": if app.neon_free { agent::CHAT_FREE_FALLBACK } else { "local retrieval" },
+        "neon_zero_price_verified": app.neon_free,
+        "local_inference": app.local_port.is_some(),
+        "living_agent_cost_per_1m": if app.gemini_key.is_none() { Some(0.0) } else { None },
         "rate_limit_rpm": ratelimit::RPM_LIMIT,
         "token_budget_window": ratelimit::TOKEN_BUDGET_LIMIT,
         "neon_auth_enabled": app.auth.enabled(),
@@ -335,12 +512,7 @@ async fn health(State(app): State<Shared>) -> Output {
 
 async fn history(State(app): State<Shared>, h: HeaderMap) -> Result<Response, Error> {
     let id = resolve_identity(&app, &h, true).await?;
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
-        .bind(&id.owner_hex)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    let mut tx = begin_owner_tx(&app, &id.owner_hex).await?;
 
     let rows = sqlx::query(
         "SELECT thread, question_enc, reply_enc
@@ -433,7 +605,7 @@ async fn history(State(app): State<Shared>, h: HeaderMap) -> Result<Response, Er
             "neon_auth": app.auth.enabled(),
             "auth_user": id.auth_user,
             "encryption": "AES-256-GCM",
-            "living_model": agent::CHAT_FREE_PRIMARY,
+            "living_model": agent::model_label(&app),
             "rate": rate
         })),
     )
@@ -448,12 +620,7 @@ async fn conversation(
     Path(thread): Path<Uuid>,
 ) -> Output {
     let id = resolve_identity(&app, &headers, false).await?;
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
-        .bind(&id.owner_hex)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    let mut tx = begin_owner_tx(&app, &id.owner_hex).await?;
 
     let rows = sqlx::query(
         "SELECT id, thread, to_char(created AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created,
@@ -508,12 +675,7 @@ async fn forget(
     Path(thread): Path<Uuid>,
 ) -> Output {
     let id = resolve_identity(&app, &headers, false).await?;
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
-        .bind(&id.owner_hex)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    let mut tx = begin_owner_tx(&app, &id.owner_hex).await?;
     let count = sqlx::query("DELETE FROM turns WHERE owner_hash = $1 AND thread = $2")
         .bind(id.owner_hash.as_slice())
         .bind(thread)
@@ -573,38 +735,51 @@ async fn turn(
     upload: Option<Bytes>,
     route_label: &str,
 ) -> Result<Response, Error> {
-    let _slot = app.slots.try_acquire().map_err(|_| BUSY)?;
+    let _slot = match acquire_slot(app).await {
+        Ok(permit) => permit,
+        Err(resp) => return Ok(resp),
+    };
     let start = Instant::now();
 
     // Enforce easy RPM + 400k token sliding window
     if let Err(rate_st) = app.limiter.check_and_consume_request(id.owner_hash) {
-        let ev = app.monitor.emit(
-            id.owner_hash,
+        emit_and_persist(
+            app,
+            id,
             route_label,
             "POST",
             429,
             start.elapsed().as_millis() as u64,
             "rate-limiter",
-            agent::CHAT_FREE_PRIMARY,
+            agent::model_label(&app),
             false,
             0,
             0,
             0,
-        );
-        persist_api_event(app, id, &ev).await;
+        )
+        .await;
         let mut r = (StatusCode::TOO_MANY_REQUESTS, BUSY.1).into_response();
         attach_rate_headers(&mut r, &rate_st);
         return Ok(r);
     }
 
-    // Resolve optional encrypted user keys in ephemeral RAM only
-    let (user_gemini, user_mcp, user_context) = tokio::join!(
-        keys::resolve_user_secret(&app.db, &app.vault, &id.owner_hash, &id.owner_hex, "gemini"),
-        keys::resolve_user_secret(&app.db, &app.vault, &id.owner_hash, &id.owner_hex, "alumnx_mcp"),
-        keys::resolve_user_secret(&app.db, &app.vault, &id.owner_hash, &id.owner_hex, "context_dev"),
-    );
+    // One transaction + one `provider = ANY($2)` query replaces the three
+    // parallel resolve_user_secret transactions per turn (Lane 1 BUG-1).
+    // Secrets stay strictly in ephemeral RAM for the outbound calls.
+    let secrets = keys::resolve_user_secrets(
+        &app.db,
+        &app.vault,
+        &id.owner_hash,
+        &id.owner_hex,
+        &["gemini", "alumnx_mcp", "context_dev"],
+    )
+    .await;
+    let user_gemini = secrets.get("gemini").cloned();
+    let user_mcp = secrets.get("alumnx_mcp").cloned();
+    let user_context = secrets.get("context_dev").cloned();
 
     let mut context: Vec<Value> = if let Some(tid) = thread {
+        let mut tx = begin_owner_tx(app, &id.owner_hex).await?;
         let rows = sqlx::query(
             "SELECT question_enc, reply_enc
              FROM turns
@@ -613,9 +788,10 @@ async fn turn(
         )
         .bind(id.owner_hash.as_slice())
         .bind(tid)
-        .fetch_all(&app.db)
+        .fetch_all(&mut *tx)
         .await
         .map_err(db_error)?;
+        tx.commit().await.map_err(db_error)?;
         if rows.is_empty() {
             return Err(MISSING);
         }
@@ -686,8 +862,8 @@ async fn turn(
     let mut total_out = 0u64;
     let mut total_nano = 0u64;
     let mut fallback_used = false;
-    let mut primary_provider = "neon-ai-gateway-free".to_string();
-    let mut primary_model = agent::CHAT_FREE_PRIMARY.to_string();
+    let mut primary_provider = "local".to_string();
+    let mut primary_model = agent::model_label(&app).to_string();
 
     for (idx, s) in stages.iter().enumerate() {
         total_in += s["input"].as_u64().unwrap_or(0);
@@ -723,12 +899,7 @@ async fn turn(
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Encryption failed."))?;
     let elapsed_ms = start.elapsed().as_millis() as i32;
 
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
-        .bind(&id.owner_hex)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    let mut tx = begin_owner_tx(&app, &id.owner_hex).await?;
 
     let row = sqlx::query(
         "INSERT INTO turns(owner_hash, auth_user_id, thread, category, question_enc, reply_enc, sentiment, stages, elapsed_ms)
@@ -755,8 +926,9 @@ async fn turn(
     let turn_id: Uuid = row.try_get("id").map_err(db_error)?;
     let created: String = row.try_get("created").map_err(db_error)?;
 
-    let ev = app.monitor.emit(
-        id.owner_hash,
+    emit_and_persist(
+        app,
+        id,
         route_label,
         "POST",
         200,
@@ -767,8 +939,8 @@ async fn turn(
         total_in,
         total_out,
         total_nano,
-    );
-    persist_api_event(app, id, &ev).await;
+    )
+    .await;
 
     let mut resp = Json(json!({
         "id": turn_id,
@@ -806,12 +978,7 @@ async fn feedback(
     ) {
         return Err(INVALID);
     }
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
-        .bind(&id.owner_hex)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    let mut tx = begin_owner_tx(&app, &id.owner_hex).await?;
     let updated = sqlx::query("UPDATE turns SET feedback = $3 WHERE owner_hash = $1 AND id = $2")
         .bind(id.owner_hash.as_slice())
         .bind(turn_id)
@@ -823,8 +990,9 @@ async fn feedback(
     if updated.rows_affected() != 1 {
         return Err(MISSING);
     }
-    app.monitor.emit(
-        id.owner_hash,
+    emit_and_persist(
+        &app,
+        &id,
         "/api/feedback",
         "POST",
         200,
@@ -835,18 +1003,14 @@ async fn feedback(
         0,
         0,
         0,
-    );
+    )
+    .await;
     Ok(Json(json!({"rating": f.rating})))
 }
 
 async fn analytics(State(app): State<Shared>, h: HeaderMap) -> Output {
     let id = resolve_identity(&app, &h, false).await?;
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
-        .bind(&id.owner_hex)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    let mut tx = begin_owner_tx(&app, &id.owner_hex).await?;
     let rows: Vec<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object(
             'id', id,
@@ -875,12 +1039,7 @@ async fn monitor_summary(State(app): State<Shared>, h: HeaderMap) -> Output {
     let rate = app.limiter.snapshot(id.owner_hash);
     let recent = app.monitor.recent_for_owner(id.owner_hash, 40);
 
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
-        .bind(&id.owner_hex)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    let mut tx = begin_owner_tx(&app, &id.owner_hex).await?;
     let row = sqlx::query(
         "SELECT
             count(*)::bigint AS total_calls,
@@ -903,11 +1062,11 @@ async fn monitor_summary(State(app): State<Shared>, h: HeaderMap) -> Output {
     Ok(Json(json!({
         "rate": rate,
         "living_agent": {
-            "primary_model": agent::CHAT_FREE_PRIMARY,
-            "fallback_model": agent::CHAT_FREE_FALLBACK,
+            "primary_model": agent::model_label(&app),
+            "fallback_model": if app.neon_free { agent::CHAT_FREE_FALLBACK } else { "local retrieval" },
             "local_fallback": "lexical-kb-v1 + lexicon-v1",
-            "input_cost_per_1m_usd": 0.0,
-            "output_cost_per_1m_usd": 0.0,
+            "input_cost_per_1m_usd": if app.gemini_key.is_none() { Some(0.0) } else { None },
+            "output_cost_per_1m_usd": if app.gemini_key.is_none() { Some(0.0) } else { None },
             "token_window_cap": ratelimit::TOKEN_BUDGET_LIMIT
         },
         "totals": {
@@ -949,7 +1108,7 @@ async fn list_keys(State(app): State<Shared>, h: HeaderMap) -> Output {
     Ok(Json(json!({
         "encryption": "AES-256-GCM (96-bit nonce + owner_hash AAD + Postgres RLS)",
         "server_env_status": {
-            "neon_ai_gateway": true,
+            "neon_ai_gateway": app.neon_free,
             "neon_postgres": true,
             "neon_auth": app.auth.enabled(),
             "alumnx_jobs_mcp": app.jobs.is_some(),
@@ -973,8 +1132,13 @@ async fn save_key(
     State(app): State<Shared>,
     h: HeaderMap,
     Json(body): Json<SaveKeyReq>,
-) -> Output {
+) -> Result<Response, Error> {
     let id = resolve_identity(&app, &h, true).await?;
+    if let Err(st) = app.burst.check(id.owner_hash, "/api/keys") {
+        let mut r = (StatusCode::TOO_MANY_REQUESTS, BURST_BLOCKED).into_response();
+        attach_burst_headers(&mut r, &st);
+        return Ok(r);
+    }
     let provider = body.provider.trim();
     let secret = body.secret.trim();
     if !keys::valid_provider(provider) || secret.len() < 8 || secret.len() > 512 {
@@ -1003,21 +1167,18 @@ async fn save_key(
         endpoint,
     )
     .await
-    .map_err(db_error)?;
-    app.monitor.emit(
-        id.owner_hash,
-        "/api/keys",
-        "POST",
-        200,
-        4,
-        "aes256gcm-vault",
-        provider,
-        false,
-        0,
-        0,
-        0,
-    );
-    Ok(Json(json!({ "saved": saved })))
+    .map_err(|e| match e {
+        sqlx::Error::Protocol(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to protect the key. Please retry.",
+        ),
+        other => db_error(other),
+    })?;
+    emit_and_persist(
+        &app, &id, "/api/keys", "POST", 200, 4, "aes256gcm-vault", provider, false, 0, 0, 0,
+    )
+    .await;
+    Ok(Json(json!({ "saved": saved })).into_response())
 }
 
 async fn remove_key(
@@ -1037,10 +1198,16 @@ async fn remove_key(
 
 async fn mcp_library(State(app): State<Shared>, h: HeaderMap) -> Output {
     let id = resolve_identity(&app, &h, true).await?;
-    let (user_mcp, user_ctx) = tokio::join!(
-        keys::resolve_user_secret(&app.db, &app.vault, &id.owner_hash, &id.owner_hex, "alumnx_mcp"),
-        keys::resolve_user_secret(&app.db, &app.vault, &id.owner_hash, &id.owner_hex, "context_dev"),
-    );
+    let secrets = keys::resolve_user_secrets(
+        &app.db,
+        &app.vault,
+        &id.owner_hash,
+        &id.owner_hex,
+        &["alumnx_mcp", "context_dev"],
+    )
+    .await;
+    let user_mcp = secrets.get("alumnx_mcp").cloned();
+    let user_ctx = secrets.get("context_dev").cloned();
     Ok(Json(json!({
         "protocol": "MCP Streamable HTTP 2025-06-18",
         "servers": [
@@ -1090,8 +1257,27 @@ async fn mcp_probe(
     State(app): State<Shared>,
     h: HeaderMap,
     Json(body): Json<ProbeReq>,
-) -> Output {
+) -> Result<Response, Error> {
     let id = resolve_identity(&app, &h, true).await?;
+    let start = Instant::now();
+    if let Err(st) = app.burst.check(id.owner_hash, "/api/mcp/probe") {
+        app.monitor.emit(
+            id.owner_hash,
+            "/api/mcp/probe",
+            "POST",
+            429,
+            start.elapsed().as_millis() as u64,
+            "burst-limiter",
+            &body.server_id,
+            false,
+            0,
+            0,
+            0,
+        );
+        let mut r = (StatusCode::TOO_MANY_REQUESTS, BURST_BLOCKED).into_response();
+        attach_burst_headers(&mut r, &st);
+        return Ok(r);
+    }
     let res = match body.server_id.as_str() {
         "alumnx_jobs" => {
             let user_mcp = keys::resolve_user_secret(
@@ -1155,8 +1341,9 @@ async fn mcp_probe(
         }
         _ => return Err(INVALID),
     };
-    app.monitor.emit(
-        id.owner_hash,
+    emit_and_persist(
+        &app,
+        &id,
         "/api/mcp/probe",
         "POST",
         if res.reachable { 200 } else { 502 },
@@ -1167,8 +1354,9 @@ async fn mcp_probe(
         0,
         0,
         0,
-    );
-    Ok(Json(json!(res)))
+    )
+    .await;
+    Ok(Json(json!(res)).into_response())
 }
 
 async fn auth_config(State(app): State<Shared>) -> Output {
@@ -1190,17 +1378,44 @@ async fn auth_magic_link(
     State(app): State<Shared>,
     h: HeaderMap,
     Json(body): Json<MagicLinkReq>,
-) -> Output {
+) -> Result<Response, Error> {
+    let start = Instant::now();
+    let had_cookie = parse_cookie_uuid(&h).is_some();
     let id = resolve_identity(&app, &h, true).await?;
+    if let Err(st) = app.burst.check(id.owner_hash, "/api/auth/magic-link") {
+        app.monitor.emit(
+            id.owner_hash,
+            "/api/auth/magic-link",
+            "POST",
+            429,
+            start.elapsed().as_millis() as u64,
+            "burst-limiter",
+            "magic-link",
+            false,
+            0,
+            0,
+            0,
+        );
+        let mut r = (StatusCode::TOO_MANY_REQUESTS, BURST_BLOCKED).into_response();
+        attach_burst_headers(&mut r, &st);
+        return Ok(r);
+    }
     let email = body.email.trim().to_lowercase();
     if email.len() < 5 || email.len() > 254 || !email.contains('@') || !email.contains('.') {
         return Err(INVALID);
     }
-    let callback = h
-        .get(header::ORIGIN)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned)
-        .or_else(|| app.allowed_origin.clone())
+    // Lane 1 BUG-5: the magic-link callbackURL must come from the configured
+    // deployment origin when one exists — never from an unvalidated header.
+    // protect() already rejects cross-origin POSTs, so Origin is only a
+    // same-host fallback.
+    let callback = app
+        .allowed_origin
+        .clone()
+        .or_else(|| {
+            h.get(header::ORIGIN)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned)
+        })
         .unwrap_or_else(|| "http://127.0.0.1:4318".into());
 
     let topic = body
@@ -1218,12 +1433,7 @@ async fn auth_magic_link(
         .encrypt_str(topic, &id.owner_hash)
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Encryption failed."))?;
 
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT set_config('app.owner_hash', $1, true)")
-        .bind(&id.owner_hex)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    let mut tx = begin_owner_tx(&app, &id.owner_hex).await?;
     sqlx::query(
         "INSERT INTO follow_ups(owner_hash, auth_user_id, email_enc, topic_enc, channel, status)
          VALUES ($1, $2, $3, $4, 'neon_auth_email', 'subscribed')",
@@ -1237,18 +1447,51 @@ async fn auth_magic_link(
     .map_err(db_error)?;
     tx.commit().await.map_err(db_error)?;
 
-    match app.auth.send_magic_link(&app.http, &email, &callback).await {
-        Ok(()) => Ok(Json(json!({
-            "sent": true,
-            "stored_encrypted": true,
-            "message": "15-minute Magic Link sent via Neon Auth (auth@mail.myneon.app) and follow-up stored with AES-256-GCM encryption."
-        }))),
-        Err(reason) => Ok(Json(json!({
-            "sent": false,
-            "stored_encrypted": true,
-            "message": format!("Follow-up saved with AES-256-GCM encryption in Neon Postgres. Neon Auth dispatch note: {reason}")
-        }))),
+    let (status_code, payload) = match app.auth.send_magic_link(&app.http, &email, &callback).await {
+        Ok(()) => (
+            200u16,
+            json!({
+                "sent": true,
+                "stored_encrypted": true,
+                "message": "15-minute Magic Link sent via Neon Auth (auth@mail.myneon.app) and follow-up stored with AES-256-GCM encryption."
+            }),
+        ),
+        Err(reason) => (
+            200u16,
+            json!({
+                "sent": false,
+                "stored_encrypted": true,
+                "message": format!("Follow-up saved with AES-256-GCM encryption in Neon Postgres. Neon Auth dispatch note: {reason}")
+            }),
+        ),
+    };
+    emit_and_persist(
+        &app,
+        &id,
+        "/api/auth/magic-link",
+        "POST",
+        status_code,
+        start.elapsed().as_millis() as u64,
+        "neon-auth",
+        "magic-link",
+        false,
+        0,
+        0,
+        0,
+    )
+    .await;
+    let mut resp = Json(payload).into_response();
+    if !had_cookie {
+        let cookie = format!(
+            "alumnx_id={}; HttpOnly; Path=/; Max-Age=2592000; SameSite=Strict{}",
+            id.cookie_uuid,
+            if app.secure_cookie { "; Secure" } else { "" }
+        );
+        if let Ok(hv) = HeaderValue::from_str(&cookie) {
+            resp.headers_mut().insert(header::SET_COOKIE, hv);
+        }
     }
+    Ok(resp)
 }
 
 #[derive(Deserialize)]
@@ -1262,18 +1505,40 @@ async fn auth_email_signin(
     State(app): State<Shared>,
     h: HeaderMap,
     Json(body): Json<EmailPassReq>,
-) -> Output {
+) -> Result<Response, Error> {
+    let start = Instant::now();
+    let id = resolve_identity(&app, &h, true).await?;
+    if let Err(st) = app.burst.check(id.owner_hash, "/api/auth/email-signin") {
+        let mut r = (StatusCode::TOO_MANY_REQUESTS, BURST_BLOCKED).into_response();
+        attach_burst_headers(&mut r, &st);
+        return Ok(r);
+    }
     let origin = h
         .get(header::ORIGIN)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("http://127.0.0.1:4318");
-    match app
+    let res = app
         .auth
         .email_password_call(&app.http, false, body.email.trim(), &body.password, None, origin)
-        .await
-    {
-        Ok(data) => Ok(Json(json!({ "ok": true, "user": data["user"] }))),
-        Err(msg) => Ok(Json(json!({ "ok": false, "error": msg }))),
+        .await;
+    emit_and_persist(
+        &app,
+        &id,
+        "/api/auth/email-signin",
+        "POST",
+        if res.is_ok() { 200 } else { 401 },
+        start.elapsed().as_millis() as u64,
+        "neon-auth",
+        "email-signin",
+        false,
+        0,
+        0,
+        0,
+    )
+    .await;
+    match res {
+        Ok(data) => Ok(Json(json!({ "ok": true, "user": data["user"], "jwt": data["jwt"] })).into_response()),
+        Err(msg) => Ok(Json(json!({ "ok": false, "error": msg })).into_response()),
     }
 }
 
@@ -1281,12 +1546,19 @@ async fn auth_email_signup(
     State(app): State<Shared>,
     h: HeaderMap,
     Json(body): Json<EmailPassReq>,
-) -> Output {
+) -> Result<Response, Error> {
+    let start = Instant::now();
+    let id = resolve_identity(&app, &h, true).await?;
+    if let Err(st) = app.burst.check(id.owner_hash, "/api/auth/email-signup") {
+        let mut r = (StatusCode::TOO_MANY_REQUESTS, BURST_BLOCKED).into_response();
+        attach_burst_headers(&mut r, &st);
+        return Ok(r);
+    }
     let origin = h
         .get(header::ORIGIN)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("http://127.0.0.1:4318");
-    match app
+    let res = app
         .auth
         .email_password_call(
             &app.http,
@@ -1296,10 +1568,25 @@ async fn auth_email_signup(
             body.name.as_deref(),
             origin,
         )
-        .await
-    {
-        Ok(data) => Ok(Json(json!({ "ok": true, "user": data["user"] }))),
-        Err(msg) => Ok(Json(json!({ "ok": false, "error": msg }))),
+        .await;
+    emit_and_persist(
+        &app,
+        &id,
+        "/api/auth/email-signup",
+        "POST",
+        if res.is_ok() { 200 } else { 400 },
+        start.elapsed().as_millis() as u64,
+        "neon-auth",
+        "email-signup",
+        false,
+        0,
+        0,
+        0,
+    )
+    .await;
+    match res {
+        Ok(data) => Ok(Json(json!({ "ok": true, "user": data["user"], "jwt": data["jwt"] })).into_response()),
+        Err(msg) => Ok(Json(json!({ "ok": false, "error": msg })).into_response()),
     }
 }
 
@@ -1317,6 +1604,13 @@ fn opt_var(name: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+async fn overview() -> axum::response::Html<String> {
+    // The same static site offers a setup guide when no app server exists.
+    axum::response::Html(include_str!("../docs/index.html")
+        .replace("https://github.com/rookiepirate71-droid/alumnx-fde#running-locally", "/")
+        .replace("Run the assistant", "Open the assistant"))
+}
+
 #[tokio::main]
 async fn main() {
     dotenvy::from_filename(".env").ok();
@@ -1332,6 +1626,10 @@ async fn main() {
         .ssl_mode(PgSslMode::VerifyFull);
     let db = PgPoolOptions::new()
         .max_connections(6)
+        .acquire_timeout(Duration::from_secs(5))
+        .idle_timeout(Duration::from_secs(120))
+        .max_lifetime(Duration::from_secs(600))
+        .test_before_acquire(true)
         .connect_with(opts)
         .await
         .expect("Postgres unavailable");
@@ -1340,8 +1638,25 @@ async fn main() {
             .execute(&db)
             .await
             .expect("Migration failed");
-        println!("Schema ready (AES-256-GCM turns, follow_ups, user_api_keys, api_events + RLS).");
+        println!("Schema ready (AES-256-GCM turns, follow_ups, user_api_keys, api_events + FORCE RLS).");
         return;
+    }
+
+    // Converge any pre-existing database onto the fail-closed RLS posture.
+    match ensure_rls(&db).await {
+        Ok(()) => {
+            println!("RLS verified: FORCE ROW LEVEL SECURITY + fail-closed owner policies on turns, follow_ups, user_api_keys, api_events.");
+        }
+        Err(e) => {
+            eprintln!(
+                "Refusing to start: could not enforce RLS — {}",
+                e.as_database_error()
+                    .and_then(|e| e.code())
+                    .as_deref()
+                    .unwrap_or("connection or DDL error")
+            );
+            std::process::exit(1);
+        }
     }
 
     let http = reqwest::Client::builder()
@@ -1363,10 +1678,9 @@ async fn main() {
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')),
         "Invalid Neon AI Gateway URL"
     );
-    assert!(
-        agent::check_rates(&http).await,
-        "Cannot verify $0.00/1M Neon free rates for DeepSeek & Kimi. Check https://neon.com/models.json before starting."
-    );
+    let local_port = opt_var("LOCAL_LLM_PORT").map(|p| p.parse::<u16>().expect("Invalid LOCAL_LLM_PORT"));
+    let neon_free = local_port.is_none() && agent::check_rates(&http).await;
+    if !neon_free { eprintln!("Neon inference disabled. Local processing is available."); }
 
     let enc_secret = opt_var("APP_ENCRYPTION_KEY").unwrap_or_else(|| {
         eprintln!("Warning: APP_ENCRYPTION_KEY unset — deriving local key from NEON_AI_GATEWAY_TOKEN. Set APP_ENCRYPTION_KEY in .env for production.");
@@ -1382,16 +1696,19 @@ async fn main() {
         db,
         http,
         gateway,
+        neon_free,
+        local_port,
         token: var("NEON_AI_GATEWAY_TOKEN"),
         gemini_key: opt_var("GEMINI_API_KEY"),
         gemini_model: opt_var("GEMINI_MODEL").unwrap_or_else(|| "gemini-2.5-flash".into()),
-        jobs: opt_var("ALUMNX_MCP_URL"),
+        jobs: opt_var("ALUMNX_MCP_URL").filter(|url| mcp::valid_portal(url)),
         exa_url: opt_var("EXA_MCP_URL"),
         context_dev_url: opt_var("CONTEXT_DEV_MCP_URL"),
         context_dev_key: opt_var("CONTEXT_DEV_API_KEY"),
         auth: auth::NeonAuth::new(opt_var("NEON_AUTH_BASE_URL"), opt_var("NEON_AUTH_JWKS_URL")),
         vault: crypto::Vault::from_secret(&enc_secret),
         limiter: ratelimit::RateLimiter::new(),
+        burst: ratelimit::BurstLimiter::new(),
         monitor: monitor::Monitor::new(),
         allowed_origin: opt_var("ALLOWED_ORIGIN"),
         slots: Semaphore::new(8),
@@ -1417,12 +1734,31 @@ async fn main() {
         .route("/api/resume", post(upload).layer(DefaultBodyLimit::max(4 * 1024 * 1024)))
         .route("/api/feedback/{id}", post(feedback).layer(DefaultBodyLimit::max(256)))
         .route("/", get(|| async { axum::response::Html(include_str!("../web/index.html")) }))
-        .route("/app.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_str!("../web/app.css")) }))
-        .route("/app.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../web/app.js")) }))
+        .route("/app.css", get(|| async { ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], include_str!("../web/app.css")) }))
+        .route("/app.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], include_str!("../web/app.js")) }))
+        .route("/auth-card.css", get(|| async { ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], include_str!("../web/auth-card.css")) }))
+        .route("/auth-card.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], include_str!("../web/auth-card.js")) }))
+        .route("/auth/logo.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], include_bytes!("../web/auth/logo.png").as_slice()) }))
+        .route("/auth/plus-jakarta-sans-latin-500-normal.woff", get(|| async { ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=86400")], include_bytes!("../web/auth/plus-jakarta-sans-latin-500-normal.woff").as_slice()) }))
+        .route("/auth/plus-jakarta-sans-latin-700-normal.woff", get(|| async { ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=86400")], include_bytes!("../web/auth/plus-jakarta-sans-latin-700-normal.woff").as_slice()) }))
+        .route("/auth/plus-jakarta-sans-latin-800-normal.woff", get(|| async { ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=86400")], include_bytes!("../web/auth/plus-jakarta-sans-latin-800-normal.woff").as_slice()) }))
+        .route("/alumnx-loop.mp4", get(serve_auth_video))
+        .route("/alumnx-icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], include_bytes!("../web/alumnx-icon.png").as_slice()) }))
+        .route("/favicon.ico", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], include_bytes!("../web/alumnx-icon.png").as_slice()) }))
         .route("/pattern.svg", get(|| async { ([(header::CONTENT_TYPE, "image/svg+xml")], include_str!("../web/pattern.svg")) }))
-        .route("/assets/alumnx-prism.webp", get(|| async { ([(header::CONTENT_TYPE, "image/webp")], include_bytes!("../web/assets/alumnx-prism.webp").as_slice()) }))
-        .route("/assets/alumnx-beacon.webp", get(|| async { ([(header::CONTENT_TYPE, "image/webp")], include_bytes!("../web/assets/alumnx-beacon.webp").as_slice()) }))
+        .route("/wow.css", get(|| async { ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], include_str!("../web/wow.css")) }))
+        .route("/wow.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], include_str!("../web/wow.js")) }))
+        .route("/knowledge.json", get(|| async { ([(header::CONTENT_TYPE, "application/json; charset=utf-8"), (header::CACHE_CONTROL, "public, max-age=3600")], include_str!("../knowledge.json")) }))
         .route("/architecture", get(|| async { axum::response::Html(include_str!("../docs/architecture/agent-architecture.html")) }))
+        .route("/overview", get(overview))
+        .route("/index.html", get(overview))
+        .route("/stack.html", get(|| async { axum::response::Html(include_str!("../docs/stack.html")) }))
+        .route("/architecture/agent-architecture.html", get(|| async { axum::response::Redirect::temporary("/architecture") }))
+        .route("/guide.css", get(|| async { ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], include_str!("../docs/guide.css")) }))
+        .route("/agent-architecture.css", get(|| async { ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], include_str!("../docs/architecture/agent-architecture.css")) }))
+        .route("/agent-architecture.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], include_str!("../docs/architecture/agent-architecture.js")) }))
+        .route("/EVAL_REPORT.md", get(|| async { ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], include_str!("../docs/EVAL_REPORT.md")) }))
+        .route("/SUBMISSION_ANSWERS.md", get(|| async { ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], include_str!("../docs/SUBMISSION_ANSWERS.md")) }))
         .layer(middleware::from_fn_with_state(state.clone(), protect))
         .with_state(state);
 
@@ -1430,5 +1766,11 @@ async fn main() {
         .await
         .expect("Cannot bind LISTEN_ADDR");
     println!("Alumnx FDE Agent listening on http://{addr}");
-    axum::serve(server, routes).await.unwrap();
+    if let Err(e) = axum::serve(server, routes)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+    {
+        eprintln!("HTTP server exited with an error: {e}");
+    }
+    println!("Server shut down cleanly.");
 }

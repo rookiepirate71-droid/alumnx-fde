@@ -14,3 +14,6 @@ artifacts/
 .DS_Store
 target/
 .blood/
+scene/
+*.exe
+app-test-*

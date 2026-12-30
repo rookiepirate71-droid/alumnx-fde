@@ -1,5 +1,16 @@
 BEGIN;
 
+-- =============================================================================
+-- Alumnx FDE schema (Neon Postgres 18)
+-- Multi-tenant isolation: FORCE ROW LEVEL SECURITY on every tenant-scoped
+-- table + fail-closed USING/WITH CHECK policies. The app sets the
+-- transaction-local setting `app.owner_hash` (hex, 64 chars) right after it
+-- begins a transaction; if the setting is missing or empty, NULLIF(...) yields
+-- NULL, and `owner_hash = decode(NULL, 'hex')` matches zero rows while
+-- INSERT/UPDATE rows are rejected — so any query that forgot set_config can
+-- never read or write tenant data. Table owner is NOT exempt (FORCE RLS).
+-- =============================================================================
+
 CREATE TABLE IF NOT EXISTS turns (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     thread uuid NOT NULL,
@@ -69,54 +80,39 @@ CREATE TABLE IF NOT EXISTS api_events (
 
 CREATE INDEX IF NOT EXISTS api_events_owner_recent ON api_events(owner_hash, created DESC);
 
+-- -----------------------------------------------------------------------------
+-- Row-Level Security: ENABLE + FORCE (table owner IS subject to policies).
+-- -----------------------------------------------------------------------------
 ALTER TABLE turns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE turns FORCE ROW LEVEL SECURITY;
 ALTER TABLE follow_ups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE follow_ups FORCE ROW LEVEL SECURITY;
 ALTER TABLE user_api_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_api_keys FORCE ROW LEVEL SECURITY;
 ALTER TABLE api_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE api_events FORCE ROW LEVEL SECURITY;
 
+-- Fail-closed: NULLIF(current_setting('app.owner_hash', true), '') is NULL when
+-- the setting is unset or empty; decode(NULL, 'hex') is NULL and no row matches.
 DROP POLICY IF EXISTS turns_owner_isolation ON turns;
 CREATE POLICY turns_owner_isolation ON turns
-    USING (
-        current_setting('app.owner_hash', true) IS NOT NULL
-        AND owner_hash = decode(current_setting('app.owner_hash', true), 'hex')
-    )
-    WITH CHECK (
-        current_setting('app.owner_hash', true) IS NOT NULL
-        AND owner_hash = decode(current_setting('app.owner_hash', true), 'hex')
-    );
+    USING ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') )
+    WITH CHECK ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') );
 
 DROP POLICY IF EXISTS follow_ups_owner_isolation ON follow_ups;
 CREATE POLICY follow_ups_owner_isolation ON follow_ups
-    USING (
-        current_setting('app.owner_hash', true) IS NOT NULL
-        AND owner_hash = decode(current_setting('app.owner_hash', true), 'hex')
-    )
-    WITH CHECK (
-        current_setting('app.owner_hash', true) IS NOT NULL
-        AND owner_hash = decode(current_setting('app.owner_hash', true), 'hex')
-    );
+    USING ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') )
+    WITH CHECK ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') );
 
 DROP POLICY IF EXISTS user_api_keys_owner_isolation ON user_api_keys;
 CREATE POLICY user_api_keys_owner_isolation ON user_api_keys
-    USING (
-        current_setting('app.owner_hash', true) IS NOT NULL
-        AND owner_hash = decode(current_setting('app.owner_hash', true), 'hex')
-    )
-    WITH CHECK (
-        current_setting('app.owner_hash', true) IS NOT NULL
-        AND owner_hash = decode(current_setting('app.owner_hash', true), 'hex')
-    );
+    USING ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') )
+    WITH CHECK ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') );
 
 DROP POLICY IF EXISTS api_events_owner_isolation ON api_events;
 CREATE POLICY api_events_owner_isolation ON api_events
-    USING (
-        current_setting('app.owner_hash', true) IS NOT NULL
-        AND owner_hash = decode(current_setting('app.owner_hash', true), 'hex')
-    )
-    WITH CHECK (
-        current_setting('app.owner_hash', true) IS NOT NULL
-        AND owner_hash = decode(current_setting('app.owner_hash', true), 'hex')
-    );
+    USING ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') )
+    WITH CHECK ( owner_hash = decode(NULLIF(current_setting('app.owner_hash', true), ''), 'hex') );
 
 REVOKE ALL ON turns FROM PUBLIC;
 REVOKE ALL ON follow_ups FROM PUBLIC;
