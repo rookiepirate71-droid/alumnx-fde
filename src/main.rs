@@ -1571,11 +1571,8 @@ fn opt_var(name: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-async fn overview() -> axum::response::Html<String> {
-    // The same static site offers a setup guide when no app server exists.
-    axum::response::Html(include_str!("../docs/index.html")
-        .replace("./setup.html#quick-start", "/")
-        .replace("Run the assistant", "Open the assistant"))
+async fn overview() -> axum::response::Html<&'static str> {
+    axum::response::Html(include_str!("../docs/index.html"))
 }
 
 #[tokio::main]
@@ -1758,6 +1755,13 @@ async fn main() {
         .route("/guide.css", get(|| async { ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], include_str!("../docs/guide.css")) }))
         .route("/agent-architecture.css", get(|| async { ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], include_str!("../docs/architecture/agent-architecture.css")) }))
         .route("/agent-architecture.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], include_str!("../docs/architecture/agent-architecture.js")) }))
+        .route("/setup.html", get(|| async { axum::response::Html(include_str!("../docs/setup.html")) }))
+        .route("/contributing.html", get(|| async { axum::response::Html(include_str!("../docs/contributing.html")) }))
+        .route("/EVAL_REPORT.html", get(|| async { axum::response::Html(include_str!("../docs/EVAL_REPORT.html")) }))
+        .route("/SUBMISSION_ANSWERS.html", get(|| async { axum::response::Html(include_str!("../docs/SUBMISSION_ANSWERS.html")) }))
+        .route("/DESIGN_REVIEW.html", get(|| async { axum::response::Html(include_str!("../docs/DESIGN_REVIEW.html")) }))
+        .route("/architecture/agent-architecture.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], include_bytes!("../docs/architecture/agent-architecture.png").as_slice()) }))
+        .route("/architecture/agent-architecture.svg", get(|| async { ([(header::CONTENT_TYPE, "image/svg+xml")], include_str!("../docs/architecture/agent-architecture.svg")) }))
         .route("/EVAL_REPORT.md", get(|| async { ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], include_str!("../docs/EVAL_REPORT.md")) }))
         .route("/SUBMISSION_ANSWERS.md", get(|| async { ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], include_str!("../docs/SUBMISSION_ANSWERS.md")) }))
         .layer(middleware::from_fn_with_state(state.clone(), protect))
