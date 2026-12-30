@@ -8,7 +8,7 @@ A Rust and Axum chat assistant for the Alumnx AI Labs FDE Talent Hunt. It answer
 - **Architecture form:** https://forms.gle/6LDgVJLk9NKWiH869
 - **Deliverables form:** https://forms.gle/qhPwLFgRcu87NuwNA
 - **Deployed application:** pending deployment — **guest access is enabled**. Click **Continue as guest**; no test login or test credentials are needed. Optional email magic-link / password sign-in enables cross-device history and email follow-ups.
-- **GitHub repository:** https://github.com/rookiepirate71-droid/alumnx-fde
+- **GitHub repository:** https://github.com/rookiepirate71-droid/alumnx-fde/tree/alumnx-fde-submission
 - **Explanation video (2–3 minutes, viewable by anyone with the link):** pending publication
   - `Alumnx-Explanation.mp4` (2:50) and supplemental `Alumnx-Walkthrough.mp4` (6:00), both 1080p24 with English captions. See [chapter times](docs/SUBMISSION_ANSWERS.md). Publish only the reviewed cuts.
 - **Architecture flowchart:** `docs/architecture/agent-architecture.html` (interactive, also served at `/architecture`), `docs/architecture/agent-architecture.png` (5760×4500 print sheet), `docs/architecture/agent-architecture.svg` (vector), `docs/architecture/agent-architecture-print.html`.
@@ -31,7 +31,7 @@ A student sees different Talent Hunt launch dates (28 vs 29 December 2026) and r
 
 ```text
 Browser → Rust / Axum / Tokio → owner scope, rate and concurrency checks
-  Chat    → evidence selection + sentiment → reviewed answers and sources
+  Chat    → local BM25 → ≤5 relevant Q&As + linked conflicts → model IDs → reviewed answer + sources
   Résumé  → Poppler or quick-xml → Jobs MCP (read only) → Rust ranking
   Public  → Exa or Context.dev → public results
   Storage → SQLx → Neon Postgres 18 (application) → analytics and history
@@ -43,7 +43,7 @@ Engineering only, outside the candidate request path
   Cargo → Chrome / Playwright → sample capture → render and decode checks
 ```
 
-Open `/overview` for the landing page. `/` still opens chat directly. `/stack.html` lists the tools and skills. `/architecture` includes a separate Engineering filter. A static copy of `docs/` links to local setup instead of assuming an active deployment.
+Open `/overview`, `/` (chat) or `/architecture` (steps 4 → 5a → 5b; reviewer notes in 06). Engineering-only tooling is in the [stack appendix](docs/stack.html#engineering).
 
 Hermes Kanban handled dependencies and retries. Advanced delegation tracked DeepSeek (Nous) and GPT-6.3 Astra (Codex) runs. SiYuan stored handoffs. The authenticated Node.js message-layer 1.4.0 service exposes 14 MCP tools for team coordination, with threaded messages and an audit chain. Its initial PGlite store was replaced by a dedicated Neon project. The app does not forward candidate conversations to it. Team services are not required to run the agent.
 
@@ -55,7 +55,7 @@ The film workspace uses BloodGrip camera paths, headless Blender, existing Voyag
 
 - **Interactive zoomable explorer:** `docs/architecture/agent-architecture.html` (also served live at `GET /architecture`)
 - **Print PNG (5760×4500):** `docs/architecture/agent-architecture.png`
-- **Renderer:** `node docs/architecture/render.mjs` generates the HTML, CSS, JavaScript and SVG. Capture the print HTML at 1920×1500 with Chrome device scale 3 for the PNG. Keep the CSS and JS beside each HTML file.
+- **Renderer:** `node docs/architecture/render.mjs` generates the HTML, CSS, JavaScript and SVG from the code and model config. Capture the complete 1920×1500 print page with a 3× clip at DPR 1. Check that the PNG is a single 5760×4500 page. Keep CSS and JS with the explorer.
 
 ![Alumnx AI Labs FDE Conversational Agent Architecture](docs/architecture/agent-architecture.png)
 
@@ -64,10 +64,10 @@ The film workspace uses BloodGrip camera paths, headless Blender, existing Voyag
 1. **Scope 1 — Grounded Knowledge-Base Chat, Memory & Metering**
    - Grounded strictly in 54 curated passages (`knowledge.json`, repo root) extracted from Alumnx AI Labs' official Knowledge Base and Participant Guide, with `#heading=` deep-link citations. Where the two official documents disagree — 28 vs 29 Dec 2026 launch and 6 vs 7 Jan 2027 results — the assistant shows both and the submission deadline they agree on (3 Jan 2027, 23:59:59 IST).
    - Invalid or missing evidence IDs lead to a handoff to `support@alumnx.com`. A model may still choose the wrong passage; the linked source and the Proof Drawer make that visible.
-   - Persistent multi-turn thread history across sessions stored with **AES-256-GCM** field encryption (`question_enc`, `reply_enc`) bound to `SHA-256` `owner_hash` AAD. Guest sessions survive reloads; optional Neon Auth sign-in unlocks cross-device sync and email follow-ups.
+   - The thread stores encrypted questions and replies, scoped to its owner. A follow-up can use the latest prior question only. Magic links authenticate a user; no digest delivery is claimed.
    - Per-query and per-thread input/output token counts, per-stage latency and estimated model cost (`nano_usd`). Metering covers model calls only, not database, hosting or hardware.
-   - **Inference paths, in order:** (1) a server `GEMINI_API_KEY` or a user BYOK key → Gemini 2.5 Flash answer selection, metered at $0.30 input / $2.50 output per 1M tokens (`nano_usd = input×300 + output×2500`); (2) `LOCAL_LLM_PORT` set → Qwen3-1.7B via a loopback llama.cpp server, `nano_usd = 0`, Neon gateway disabled; (3) no local port → Neon AI Gateway is enabled only if `check_rates()` confirms at startup that **both** `deepseek-v4-1-flash-1214-fast` and `kimi-k3-1-pro-fast` are $0 input and $0 output per 1M in `neon.com/models.json`, otherwise the gate fails closed (on 29 Dec 2026 they list $0.50/$2.00 and $4.00/$20.00 per 1M); (4) if inference is unavailable, deterministic lexical retrieval (`lexical-kb-v1`) answers. Sentiment is classified in parallel on the same lane with a deterministic lexicon fallback (`lexicon-v1`), never from the human rating.
-   - Because the shipped configuration has no `LOCAL_LLM_PORT` or `GEMINI_API_KEY` and the live gateway catalogue is not $0/$0, the app answers from the deterministic `lexical-kb-v1` lane and records `lexicon-v1` sentiment. Setting either variable or a zero-rated gateway model enables model-based selection; no claim of free infrastructure is made.
+   - **Running now:** `gpt-oss-20b` via Neon AI Gateway for evidence selection and sentiment. It was the lowest-priced enabled chat model in the branch catalogue at verification ($0.07 input / $0.30 output per million). **Planned after approval:** `gemini-3.1-flash-lite` for those same two calls ($0.25 / $1.50 per million); no Gemini API usage is claimed. A follow-up repeats the same retrieval path, without a rewrite call. Retrieval, tool dispatch, résumé extraction, ranking and citation rendering use Rust, not a model.
+   - Rust (`lexical-kb-v1`) runs BM25 over normalized titles, IDs, aliases and answers. A title is indexed twice. Reject weak matches: for multi-term queries require at least two matching terms and at least one third of the distinct query terms. Additional unknown-term checks reject unsupported subjects. Prefer full coverage when possible. Retain up to five matches scoring at least 60% of the best qualifying score; never pad with unrelated entries. Add linked evidence outside this cap. A referential follow-up can use the previous question (up to 350 characters) to disambiguate. Prior replies are never inserted. No hit means **zero hosted calls**, a fixed support reply and local tone classification.
 
 2. **Scope 2 — In-memory résumé analysis and deterministic job ranking**
    - In-memory **PDF** (`pdftotext` with `env_clear()`, 6 s timeout, 256 KB stdout cap) and **DOCX** (`quick-xml` with ZIP-bomb, VBA macro, and DOCTYPE rejection) parsing up to 4 MB.
@@ -76,7 +76,7 @@ The film workspace uses BloodGrip camera paths, headless Blender, existing Voyag
    - Rust uses the integer percentage of recognized skills matched, less eight points per missing year (penalty capped at 50), floored at zero. Missing listed skills means insufficient data, not a positive score.
 
 3. **Scope 3 — Live Analytics Dashboard, Dual-Source Sentiment & Neon Auth**
-   - Clearly separates **Human Provided Feedback** (`Happy` / `Neutral` / `Not happy`, stored in `turns.feedback`) from **AI Evaluated Sentiment** (`happy` / `neutral` / `unhappy`, stored in `turns.sentiment`), inferred in parallel on the configured inference lane with a deterministic lexicon fallback (`lexicon-v1`); the sentiment stage records `nano_usd = 0` on zero-rated and local lanes. Unrated turns are never counted as neutral.
+   - User ratings are optional and separate from inferred tone. On a KB hit the tone classifier sees only the latest question. Tool paths, misses and greetings use the local lexicon with zero model tokens.
    - Dashboard displays: question category distribution; user satisfaction and feedback distribution (Human Provided); AI Evaluated sentiment distribution kept separate; per-conversation analytics (turns, topics, tokens, latency, USD); per-query stage-wise token/USD breakdowns; and a live SSE monitor (`/api/monitor/stream`).
    - Optional **Neon Auth** (Managed Better Auth: 15-minute Magic Link via `auth@mail.myneon.app`, email + password sign-in/sign-up, Google OAuth advertised in `/api/auth/config`; EdDSA JWKS verification in `src/auth.rs`) with AES-256-GCM encrypted follow-up storage (`follow_ups`), while preserving zero-login guest access. Sign-in is the **AlumnxAuth modal** (`web/auth-card.js` → `dialog#ax-auth`) with a looping brand video (`/alumnx-loop.mp4`) and three choices: magic link, password, Continue as guest. No Google button is exposed in the modal.
    - **Proof Drawer & 90-second tour:** clicking a cited link-card opens an in-app drawer of the stored `knowledge.json` passage for that `heading=` (falling back to the source document link), without blocking the chat. A "Take the 90-second tour" button runs 3 guided prompts in the composer (cited answer, honest "I don't know", résumé match).
@@ -88,12 +88,12 @@ The film workspace uses BloodGrip camera paths, headless Blender, existing Voyag
 ## Design Decisions & Trade-offs
 
 - **Rust + Axum + Tokio** — single binary, predictable memory, no GC; `tokio::join!` runs answer selection and sentiment concurrently and a `Semaphore(8)` caps in-flight pipelines.
-- **Evidence-ID grounding over free-form generation** — the model returns 1–3 IDs from the 54-entry `knowledge.json`; Rust resolves them to reviewed text and source links and abstains to `support@alumnx.com` on misses. Trade-off: a model can still pick a wrong-but-real record, which is why every answer carries its source link and the Proof Drawer.
+- **Evidence-ID grounding** — The model may select 1–3 retrieved IDs, never an arbitrary record from the catalogue. A single conflict ID always renders both sources. Inspect the candidate IDs in Analytics.
 - **Deterministic Rust job ranking** — the guide says returning `search_jobs_by_resume` unchanged earns only basic marks, so `src/rank.rs` re-scores: `(100 × matched / listed) − min(missing_years × 8, 50)`, floored at 0, and surfaces matched and missing skills. No LLM in the ranking path.
 - **Neon Postgres 18 (Lakebase) + AES-256-GCM + RLS** — application-level field encryption with `owner_hash` AAD (`src/crypto.rs`) plus row-level security with `FORCE ROW LEVEL SECURITY` (policies enforced even for the table-owner role); BYOK keys live in the encrypted `user_api_keys` vault. Résumé bytes are never persisted.
 - **Read-only MCP with host pinning** — `src/mcp.rs` pins `api.alumnx.com`, validates the negotiated protocol, and allow-lists only `search_jobs_by_resume` and `search_jobs_by_keyword`; `post_job` is unreachable by code.
 - **In-memory résumé parsing** — `pdftotext` runs `env_clear()` with a 6 s timeout and 256 KB stdout cap; DOCX parsing rejects ZIP bombs (>350 entries), `vbaProject.bin`, and DOCTYPE.
-- **Fail-closed inference gate** — local Qwen3-1.7B via llama.cpp keeps the demo free; Gemini credits are the optional billed path; the Neon gateway lane fails closed when prices are not $0/$0; deterministic lexical retrieval (`lexical-kb-v1`) is always available.
+- **No automatic provider escalation.** The default Neon path checks enabled status, capabilities and both prices against `models.json` at startup. Missing, disabled or repriced models fall back locally. A paid response remains metered even if truncated.
 - **Non-invasive UI enhancements** — the Proof Drawer and 90-second tour are progressive add-ons (`web/wow.js`, `/wow.css`) that add no mandatory steps and no login wall; guest access stays one click.
 
 ## Capacity & Scaling (200–300 users/day)
@@ -103,7 +103,7 @@ The design target is 200–300 daily users on one instance. A short concurrency 
 - **Stateless HTTP** — each request resolves its own owner (cookie or EdDSA JWT) and reads only its RLS-scoped rows; no sticky sessions.
 - **Postgres** — `PgPoolOptions::max_connections(6)` behind Neon's pooled endpoint; 5 s acquisition timeout, 120 s idle and 600 s maximum lifetime.
 - **Concurrency** — `Semaphore(8)` caps simultaneous answer+sentiment pipelines. After 5 s without a slot, the app returns 503 with `Retry-After`. Auth, key writes and probes also have burst limits (429); each owner gets 20 requests/min and a 400,000-token rolling one-hour budget (`X-RateLimit-*`, `X-TokenBudget-*`).
-- **Inference** — local llama.cpp (`--parallel 2`) configures two parallel slots; throughput depends on hardware; beyond that, Gemini or a zero-rated gateway model adds provider-side concurrency, and lexical retrieval still answers during inference outages.
+- **Inference** — a KB hit can start two calls in parallel. A miss uses no provider. Explicit `/jobs <role>`, résumé uploads, the articles action and `/market <public topic>` use separate tools.
 - **Résumés** — parsed in RAM, 4 MB cap, 6 s subprocess timeout, nothing queued or stored.
 - **Known limit** — the rate limiter, SSE ring buffer and monitor counters are in-process. Horizontal scaling to several instances needs a shared limiter store and a shared SSE bus; for a single FDE demo instance this is a deliberate simplification.
 
@@ -147,10 +147,9 @@ Required variables:
 
 Optional integrations:
 - `ALUMNX_MCP_URL` — full personal Jobs link from the Alumnx portal. Do not truncate it or share it.
-- `LOCAL_LLM_PORT` — port of an existing llama.cpp server on `127.0.0.1` serving Qwen3-1.7B (`--alias Qwen3-1.7B --ctx-size 6144 --parallel 2 --reasoning off`). Use a dedicated loopback port, not a public proxy. Also present as a commented optional example in `.env.example`.
 - `PDFTOTEXT_BIN` — optional absolute path to Poppler `pdftotext` (commented optional example in `.env.example`).
-- `GEMINI_API_KEY` & `GEMINI_MODEL` — Plugs Alumnx Gemini API credits directly into the primary answer stage
-- `NEON_AUTH_BASE_URL` & `NEON_AUTH_JWKS_URL` — Enables Neon Auth Magic Link follow-ups and EdDSA JWT verification
+- `ALUMNX_INFERENCE` — `neon` (default, metered), `local` (no hosted model) or `gemini` (planned only, after approval and key configuration). The latter uses the user key before the server `GEMINI_API_KEY`. Model IDs and prices are pinned in `models.json`; change them together and rebuild. `GEMINI_MODEL` must match the approved config to be used.
+- `NEON_AUTH_BASE_URL` & `NEON_AUTH_JWKS_URL` — optional sign-in and JWT verification.
 - `CONTEXT_DEV_API_KEY` — Authenticated Context.dev MCP live web research
 - `LISTEN_ADDR` — Bind address (default `127.0.0.1:4318`)
 - `ALLOWED_ORIGIN` — Optional explicit origin allowlist for CORS
@@ -158,10 +157,6 @@ Optional integrations:
 ## Running Locally
 
 ```bash
-# 0. Optional: start a loopback llama.cpp server for local Qwen3-1.7B inference
-#    llama-server -m qwen3-1.7b.gguf --alias Qwen3-1.7B --ctx-size 6144 --parallel 2 --reasoning off --port 8080
-#    then set LOCAL_LLM_PORT=8080 in .env
-
 # 1. Run unit tests (crypto, auth, grounding, MCP host pinning, PII sanitizer, ranking, résumé parser)
 cargo test
 
@@ -172,7 +167,7 @@ cargo run -- --migrate
 cargo run
 ```
 
-Open `http://127.0.0.1:4318` for the WhatsApp-style agent & Analytics Dashboard, or `http://127.0.0.1:4318/architecture` for the interactive architecture viewer. Without local, keyed or zero-rated inference the app runs the deterministic `lexical-kb-v1` retrieval lane.
+Open `http://127.0.0.1:4318` for chat, or `/architecture` for the diagram. The app checks the Neon branch catalogue on startup. Use `ALUMNX_INFERENCE=local` to avoid model charges.
 
 ## Running with Docker
 
@@ -186,7 +181,8 @@ docker run --rm -p 4318:4318 --env-file .env -e LISTEN_ADDR=0.0.0.0:4318 alumnx-
 ```text
 src/
   main.rs       Axum HTTP server, CSRF/CSP guard, RLS transactions, SSE live monitor, routes
-  agent.rs      Evidence selector, loopback model, optional providers, sentiment and retrieval
+  agent.rs      Scoped ID selection, sentiment, usage receipts and source validation
+  retrieval.rs  Local BM25 search, eligibility checks and follow-up scoring
   auth.rs       Neon Auth (Managed Better Auth) EdDSA JWKS verifier, Magic Link & Email/Password flows
   crypto.rs     AES-256-GCM field vault (96-bit nonce + owner_hash AAD) & SHA-256 helpers
   keys.rs       Dedicated encrypted user_api_keys table manager (BYOK AES-256-GCM + masked hints)
@@ -200,6 +196,36 @@ web/            Browser SPA (Alumnx host palette, AlumnxAuth modal, Proof Drawer
 tests/          hardening_eval.rs (OWASP-informed + golden RAG eval suite) · jobs_readonly.rs (opt-in read-only MCP probe)
 docs/           Interactive zoomable architecture explorer & 5760x4500 PNG schematic · EVAL_REPORT.md · SUBMISSION_ANSWERS.md
 bench/          20M-score native benchmark (Rust vs Blood vs FTLC C++ vs GCC C++)
-knowledge.json  54 curated Alumnx Knowledge Base facts with Google Doc heading anchors
+models.json     Build-time model IDs and per-token nano-USD rates
+knowledge.json  54 complete Q&As with source URLs and linked conflict evidence
 schema.sql      Neon Postgres 18 encrypted turns, follow_ups, user_api_keys, api_events + RLS/FORCE RLS DDL
 ```
+
+## To-do list for future agents
+
+Branch `alumnx-fde-submission`. The entries retain the original work items; this review supersedes the previous full-catalogue prototype.
+
+1. [x] `src/main.rs` — default `GEMINI_MODEL` changed `gemini-2.5-flash` → `gemini-3.1-flash-lite`.
+2. [x] `src/agent.rs`, `call_gemini` — `nano_usd = input*250 + output*1500`; `thoughtsTokenCount` counted as output.
+3. [x] Constrain selection to the retrieved IDs and a conflict flag. Use minimal thinking for the planned Gemini call.
+4. [x] Meter sentiment and keep the local lexicon. In Gemini mode, user key precedes server key. No paid sentiment on misses.
+5. [x] Qwen local path removed (`LOCAL_LLM_PORT`, llama.cpp lane, `LOCAL_GUIDE`, `compact_query`); `lexical-kb-v1` kept as the outage fallback.
+6. [x] Align the KB-only prompt and Rust tool rules with the host checklist. See [submission notes](docs/SUBMISSION_ANSWERS.md).
+7. [x] Run offline tests and the live Neon application checks. See [evaluation](docs/EVAL_REPORT.md); Gemini remains pending.
+8. [x] `docs/architecture/render.mjs` — shows the LLM per step, its system prompt and the tools; HTML/SVG/PNG regenerated.
+9. [x] `README.md` + `docs/SUBMISSION_ANSWERS.md` updated (models, rates, measured tokens).
+10. [x] Report measured Neon tokens and costs separately from the Gemini estimate.
+
+Open and follow-up work:
+
+11. [x] Use the cheapest verified eligible Neon chat model (`gpt-oss-20b`). It is metered, not free. Defer Jev or Qwen embeddings unless a larger paraphrase set shows the local retriever needs them.
+12. [ ] After approval: verify Gemini project tier and credits, configure the key outside the repo, switch providers and rerun the same cases. Do not substitute Neon usage for Gemini usage.
+13. [x] Review chunking: one Q&A per chunk, no overlap. Retrieval is enabled now. Reassess semantic retrieval if the catalogue grows.
+14. [ ] Keep the real Jobs test opt-in until an authorized participant run.
+15. [x] Retrieve before inference, expand linked conflicts, reject foreign IDs and hand off without either hosted call on a miss.
+16. [x] Refresh the diagram, audit checklist and host reply.
+17. [ ] Review current [model deprecations](https://ai.google.dev/gemini-api/docs/deprecations) before 7 May 2027. The listed replacement is `gemini-3.5-flash-lite`; verify rates and re-evaluate before changing config.
+
+### Query cost after retrieval
+
+Neon: about ₹0.0077 per model-backed query on six examples; ₹0 on the three local examples. Planned Gemini: about ₹0.028 at 600 input and 100 output tokens. Assumes ₹92.70/USD. [Live receipts and limitations](docs/EVAL_REPORT.md) · [Design checklist](docs/DESIGN_REVIEW.md).

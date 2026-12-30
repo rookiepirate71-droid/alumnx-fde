@@ -410,6 +410,17 @@ pub async fn search(
     r
 }
 
+// Validate the returned destination too; includeDomains is a search hint, not a trust boundary.
+fn article_links(raw: &Value) -> Vec<Link> {
+    let mut links = parse_web_links(raw, "Alumnx article");
+    links.retain(|l| reqwest::Url::parse(&l.url).is_ok_and(|u| {
+        u.scheme() == "https" && u.username().is_empty() && u.password().is_none()
+            && u.port().is_none() && matches!(u.host_str(), Some("alumnx.com" | "www.alumnx.com"))
+    }));
+    for link in &mut links { link.note = "External link · Alumnx article".into(); }
+    links
+}
+
 /// Dedicated Exa Public MCP application: official alumnx.com articles only.
 pub async fn articles(app: &App) -> Reply {
     let Some(raw) = mcp::exa_articles(&app.http, app.exa_url.as_deref()).await else {
@@ -420,7 +431,7 @@ pub async fn articles(app: &App) -> Reply {
         r.links.push(Link::new("Alumnx Blog", "https://alumnx.com/blog"));
         return r;
     };
-    let links = parse_web_links(&raw, "Public Alumnx article via Exa MCP (domain-pinned)");
+    let links = article_links(&raw);
     let text = if links.is_empty() {
         "I checked alumnx.com via Exa public search but didn't find recent public blog entries. Browse https://alumnx.com/blog directly."
     } else {
@@ -476,6 +487,19 @@ pub async fn market_context(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn public_articles_exclude_foreign_hosts_and_snippets() {
+        let data = json!({"results":[
+            {"title":"Guide", "url":"https://alumnx.com/blog/guide", "snippet":"untrusted copy"},
+            {"title":"Not Alumnx", "url":"https://alumnx.com.example.org/blog"},
+            {"title":"Also foreign", "url":"https://alumnx.com@other.example/blog"}
+        ]});
+        let links = article_links(&data);
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].url, "https://alumnx.com/blog/guide");
+        assert_eq!(links[0].note, "External link · Alumnx article");
+    }
 
     #[test]
     fn no_score_without_evidence() {

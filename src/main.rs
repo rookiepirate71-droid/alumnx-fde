@@ -41,8 +41,7 @@ struct App {
     db: PgPool,
     http: reqwest::Client,
     gateway: String,
-    neon_free: bool,
-    local_port: Option<u16>,
+    inference: agent::Inference,
     token: String,
     gemini_key: Option<String>,
     gemini_model: String,
@@ -496,10 +495,10 @@ async fn health(State(app): State<Shared>) -> Output {
         "database": db_ok,
         "encryption": "AES-256-GCM + TLS 1.3 VerifyFull + RLS",
         "living_agent_model": agent::model_label(&app),
-        "living_agent_fallback": if app.neon_free { agent::CHAT_FREE_FALLBACK } else { "local retrieval" },
-        "neon_zero_price_verified": app.neon_free,
-        "local_inference": app.local_port.is_some(),
-        "living_agent_cost_per_1m": if app.gemini_key.is_none() { Some(0.0) } else { None },
+        "living_agent_fallback": "lexical-kb-v1",
+        "neon_rate_verified": app.inference == agent::Inference::Neon,
+        "input_cost_per_1m_usd": agent::rates(&app).0,
+        "output_cost_per_1m_usd": agent::rates(&app).1,
         "rate_limit_rpm": ratelimit::RPM_LIMIT,
         "token_budget_window": ratelimit::TOKEN_BUDGET_LIMIT,
         "neon_auth_enabled": app.auth.enabled(),
@@ -771,92 +770,60 @@ async fn turn(
         &app.vault,
         &id.owner_hash,
         &id.owner_hex,
-        &["gemini", "alumnx_mcp", "context_dev"],
+        if app.inference == agent::Inference::Gemini {
+            &["gemini", "alumnx_mcp", "context_dev"]
+        } else {
+            &["alumnx_mcp", "context_dev"]
+        },
     )
     .await;
     let user_gemini = secrets.get("gemini").cloned();
     let user_mcp = secrets.get("alumnx_mcp").cloned();
     let user_context = secrets.get("context_dev").cloned();
 
-    let mut context: Vec<Value> = if let Some(tid) = thread {
+    // Retrieval may use just the last question. No old reply text or attachments go to a model.
+    let context = if let Some(tid) = thread {
         let mut tx = begin_owner_tx(app, &id.owner_hex).await?;
-        let rows = sqlx::query(
-            "SELECT question_enc, reply_enc
-             FROM turns
-             WHERE owner_hash = $1 AND thread = $2
-             ORDER BY created DESC LIMIT 5",
+        let encrypted: Option<Vec<u8>> = sqlx::query_scalar(
+            "SELECT question_enc FROM turns WHERE owner_hash = $1 AND thread = $2
+             ORDER BY created DESC LIMIT 1",
         )
         .bind(id.owner_hash.as_slice())
         .bind(tid)
-        .fetch_all(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(db_error)?;
         tx.commit().await.map_err(db_error)?;
-        if rows.is_empty() {
-            return Err(MISSING);
-        }
-        rows.into_iter()
-            .filter_map(|row| {
-                let q_enc: Vec<u8> = row.try_get("question_enc").ok()?;
-                let r_enc: Vec<u8> = row.try_get("reply_enc").ok()?;
-                let asked = app.vault.decrypt_string(&q_enc, &id.owner_hash).ok()?;
-                let rstr = app.vault.decrypt_string(&r_enc, &id.owner_hash).ok()?;
-                let rjson: Value = serde_json::from_str(&rstr).ok()?;
-                let ans = rjson["text"].as_str().unwrap_or("");
-                Some(json!({
-                    "asked": asked.chars().take(350).collect::<String>(),
-                    "answer": ans.chars().take(510).collect::<String>()
-                }))
-            })
-            .collect()
+        let asked = app.vault.decrypt_string(&encrypted.ok_or(MISSING)?, &id.owner_hash).unwrap_or_default();
+        vec![json!({"asked": asked.chars().take(350).collect::<String>()})]
     } else {
         vec![]
     };
-    context.reverse();
 
     let state = json!({"previous": context, "latest": question});
-    let mut stages = vec![];
-    let is_upload = upload.is_some();
-
-    let work = async {
-        if let Some(bytes) = upload {
-            let p = resume::extract(bytes)
-                .await
-                .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
-            return Ok((jobs::search(app, "", Some(p), user_mcp.as_deref()).await, None));
-        }
-        if question.eq_ignore_ascii_case("Find recent Alumnx articles") {
-            return Ok((jobs::articles(app).await, None));
-        }
-        if let Some(topic) = question.strip_prefix("/market ") {
-            return Ok((
-                jobs::market_context(app, topic, user_context.as_deref()).await,
-                None,
-            ));
-        }
-        let (reply, stage) = agent::answer(
-            app,
-            &state,
-            user_gemini.as_deref(),
-            user_mcp.as_deref(),
-            user_context.as_deref(),
-        )
-        .await;
-        Ok::<_, Error>((reply, Some(stage)))
-    };
-
-    let ((reply, stage), (mood, meter)) = if is_upload {
-        let out = work.await?;
-        (out, agent::sentiment(app, &state).await)
+    // Explicit UI actions and commands are not KB questions. Only Rust invokes tools.
+    let explicit = if let Some(bytes) = upload {
+        let profile = resume::extract(bytes).await.map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
+        Some(jobs::search(app, "", Some(profile), user_mcp.as_deref()).await)
+    } else if question.eq_ignore_ascii_case("Find recent Alumnx articles") {
+        Some(jobs::articles(app).await)
+    } else if let Some(topic) = question.strip_prefix("/market ") {
+        Some(jobs::market_context(app, topic, user_context.as_deref()).await)
+    } else if let Some(role) = question.strip_prefix("/jobs ") {
+        Some(match mcp::sanitize_public_topic(role) {
+            Some(role) => jobs::search(app, &role, None, user_mcp.as_deref()).await,
+            None => Reply::new("Jobs", "Enter /jobs followed by a role or skill, without personal details."),
+        })
+    } else if matches!(question.to_ascii_lowercase().trim_end_matches(['!', '.', '?']), "hi" | "hi there" | "hello" | "thanks" | "thank you") {
+        Some(Reply::new("Conversation", "Ask about Alumnx, type /jobs followed by a role, or upload a résumé to find matches."))
+    } else { None };
+    let (reply, mood, stages) = if let Some(reply) = explicit {
+        let (mood, meter) = agent::local_mood(&state, false);
+        (reply, mood, vec![meter])
     } else {
-        let (out, meter) = tokio::join!(work, agent::sentiment(app, &state));
-        (out?, meter)
+        let (reply, stage, (mood, meter)) = agent::answer(app, &state, user_gemini.as_deref()).await;
+        (reply, mood, vec![stage, meter])
     };
-
-    if let Some(s) = stage {
-        stages.push(s);
-    }
-    stages.push(meter);
 
     let mut total_in = 0u64;
     let mut total_out = 0u64;
@@ -1063,10 +1030,10 @@ async fn monitor_summary(State(app): State<Shared>, h: HeaderMap) -> Output {
         "rate": rate,
         "living_agent": {
             "primary_model": agent::model_label(&app),
-            "fallback_model": if app.neon_free { agent::CHAT_FREE_FALLBACK } else { "local retrieval" },
+            "fallback_model": "lexical-kb-v1",
             "local_fallback": "lexical-kb-v1 + lexicon-v1",
-            "input_cost_per_1m_usd": if app.gemini_key.is_none() { Some(0.0) } else { None },
-            "output_cost_per_1m_usd": if app.gemini_key.is_none() { Some(0.0) } else { None },
+            "input_cost_per_1m_usd": agent::rates(&app).0,
+            "output_cost_per_1m_usd": agent::rates(&app).1,
             "token_window_cap": ratelimit::TOKEN_BUDGET_LIMIT
         },
         "totals": {
@@ -1108,7 +1075,7 @@ async fn list_keys(State(app): State<Shared>, h: HeaderMap) -> Output {
     Ok(Json(json!({
         "encryption": "AES-256-GCM (96-bit nonce + owner_hash AAD + Postgres RLS)",
         "server_env_status": {
-            "neon_ai_gateway": app.neon_free,
+            "neon_ai_gateway": app.inference == agent::Inference::Neon,
             "neon_postgres": true,
             "neon_auth": app.auth.enabled(),
             "alumnx_jobs_mcp": app.jobs.is_some(),
@@ -1678,9 +1645,16 @@ async fn main() {
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')),
         "Invalid Neon AI Gateway URL"
     );
-    let local_port = opt_var("LOCAL_LLM_PORT").map(|p| p.parse::<u16>().expect("Invalid LOCAL_LLM_PORT"));
-    let neon_free = local_port.is_none() && agent::check_rates(&http).await;
-    if !neon_free { eprintln!("Neon inference disabled. Local processing is available."); }
+    let token = var("NEON_AI_GATEWAY_TOKEN");
+    let inference = match opt_var("ALUMNX_INFERENCE").as_deref().unwrap_or("neon") {
+        "neon" if agent::check_rates(&http, &gateway, &token).await => agent::Inference::Neon,
+        "gemini" => agent::Inference::Gemini,
+        "local" => agent::Inference::Local,
+        _ => {
+            eprintln!("Provider unavailable or rates not verified; using lexical-kb-v1.");
+            agent::Inference::Local
+        }
+    };
 
     let enc_secret = opt_var("APP_ENCRYPTION_KEY").unwrap_or_else(|| {
         eprintln!("Warning: APP_ENCRYPTION_KEY unset — deriving local key from NEON_AI_GATEWAY_TOKEN. Set APP_ENCRYPTION_KEY in .env for production.");
@@ -1696,14 +1670,13 @@ async fn main() {
         db,
         http,
         gateway,
-        neon_free,
-        local_port,
-        token: var("NEON_AI_GATEWAY_TOKEN"),
-        gemini_key: opt_var("GEMINI_API_KEY"),
-        gemini_model: opt_var("GEMINI_MODEL").unwrap_or_else(|| "gemini-2.5-flash".into()),
+        inference,
+        token,
+        gemini_key: if inference == agent::Inference::Gemini { opt_var("GEMINI_API_KEY") } else { None },
+        gemini_model: opt_var("GEMINI_MODEL").filter(|id| id == agent::planned_model()).unwrap_or_else(|| agent::planned_model().into()),
         jobs: opt_var("ALUMNX_MCP_URL").filter(|url| mcp::valid_portal(url)),
-        exa_url: opt_var("EXA_MCP_URL"),
-        context_dev_url: opt_var("CONTEXT_DEV_MCP_URL"),
+        exa_url: opt_var("EXA_MCP_URL").filter(|u| u == mcp::DEFAULT_EXA),
+        context_dev_url: opt_var("CONTEXT_DEV_MCP_URL").filter(|u| u == mcp::DEFAULT_CONTEXT_DEV),
         context_dev_key: opt_var("CONTEXT_DEV_API_KEY"),
         auth: auth::NeonAuth::new(opt_var("NEON_AUTH_BASE_URL"), opt_var("NEON_AUTH_JWKS_URL")),
         vault: crypto::Vault::from_secret(&enc_secret),

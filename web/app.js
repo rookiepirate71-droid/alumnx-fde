@@ -262,8 +262,8 @@
     const totals = stageTotals(turn.stages);
     const meter = document.createElement("div");
     meter.className = "meter-line";
-    const fbFlag = totals.fallback ? " · FALLBACK" : "";
-    const aiMood = turn.sentiment ? ` · AI: ${turn.sentiment}` : "";
+    const fbFlag = totals.fallback ? " · Model unavailable or incomplete: local fallback used" : "";
+    const aiMood = turn.sentiment ? ` · Tone: ${turn.sentiment}` : "";
     meter.textContent = `${totals.input} in / ${totals.output} out · ${formatUsd(totals.usd)} · ${turn.elapsed_ms || 0} ms${aiMood}${fbFlag}`;
     foot.append(fb, meter);
     bBub.appendChild(foot);
@@ -475,7 +475,7 @@
     qBody.replaceChildren();
     for (const r of rows.slice(0, 40)) {
       const st = stageTotals(r.stages);
-      const stageDesc = (r.stages || []).map((s) => `${s.stage || "Stage"} · ${s.model || "—"} · ${s.input || 0} in / ${s.output || 0} out · ${formatUsd((s.nano_usd || 0)/1e9)}`).join("\n");
+      const stageDesc = (r.stages || []).map((s) => `${s.stage || "Stage"} · ${s.model || "—"} · ${s.input || 0} in / ${s.output || 0} out · ${formatUsd((s.nano_usd || 0)/1e9)}${Array.isArray(s.retrieved_ids) ? ` · KB: ${s.retrieved_ids.join(", ") || "no match"}` : ""}`).join("\n");
       const tr = document.createElement("tr");
       [r.created || "", r.category || "General", stageDesc || "—", `${st.input + st.output}`, formatUsd(st.usd), `${r.elapsed_ms || 0} ms`, r.feedback ? `Human: ${r.feedback}` : "Not rated", r.sentiment ? `AI: ${r.sentiment}` : "—"]
         .forEach((txt, i) => {

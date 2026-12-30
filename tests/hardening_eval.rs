@@ -39,8 +39,7 @@ mod resume;
 struct App {
     http: reqwest::Client,
     gateway: String,
-    neon_free: bool,
-    local_port: Option<u16>,
+    inference: agent::Inference,
     token: String,
     gemini_key: Option<String>,
     gemini_model: String,
@@ -144,7 +143,7 @@ fn src(file: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"))
 }
 
-/// A provider-less `App`: `neon_free = false`, no local llama.cpp port and no
+/// A provider-less `App`: `Inference::Local`, no
 /// Gemini key, so `agent::answer` deterministically short-circuits to the
 /// curated lexical retriever and never opens a socket.
 fn offline_app() -> App {
@@ -154,19 +153,141 @@ fn offline_app() -> App {
             .build()
             .unwrap(),
         gateway: "http://127.0.0.1:1/never-contacted".into(),
-        neon_free: false,
-        local_port: None,
+        inference: agent::Inference::Local,
         token: String::new(),
         gemini_key: None,
         gemini_model: String::new(),
     }
 }
 
+// A loopback HTTP fixture checks the actual wire payload and lets us test bad IDs
+// without calling a hosted model. Its responses are not live evaluation results.
+#[tokio::test]
+async fn selection_wire_and_validation_are_question_scoped() {
+    use axum::{routing::post, Json, Router};
+    let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut app = offline_app();
+    app.gateway = format!("http://{}", listener.local_addr().unwrap());
+    app.inference = agent::Inference::Neon;
+    let api = Router::new().route("/v1/chat/completions", post(move |Json(body): Json<Value>| {
+        let tx = tx.clone();
+        async move {
+            let user: Value = serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+            let result = if body["max_tokens"] == 256 {
+                json!({"sentiment":"neutral"})
+            } else {
+                match user["latest"].as_str().unwrap() {
+                    "Accelerator fees including GST?" => json!({"ids":["fees"], "conflict":false}),
+                    "Accelerator fees?" => json!({"ids":["fees", "founder"], "conflict":false}),
+                    "When are the Talent Hunt results?" => json!({"ids":["dates-guide"], "conflict":false}),
+                    _ => json!({"ids":[], "conflict":false}),
+                }
+            };
+            tx.send(body).await.unwrap();
+            Json(json!({"choices":[{"message":{"content":result.to_string()}}],
+                       "usage":{"prompt_tokens":100,"completion_tokens":10}}))
+        }
+    }));
+    let server = tokio::spawn(async move { axum::serve(listener, api).await.unwrap() });
+    let facts = kb_facts();
+    let miss = json!({"latest":"Pasta recipe?"});
+    let (unknown, receipt, (_, miss_mood)) = agent::answer(&app, &miss, None).await;
+    assert_eq!(miss_mood["nano_usd"], 0);
+    assert!(rx.try_recv().is_err(), "a miss must not call a model");
+    assert_eq!(receipt["nano_usd"], 0);
+    assert_eq!(unknown.text, "I couldn't find this in the Alumnx Knowledge Base. Please write to support@alumnx.com.");
+    for (q, category) in [("Accelerator fees including GST?", "Programs"),
+        ("Accelerator fees?", "Unanswered"), ("What are the Accelerator fees?", "Unanswered"),
+        ("When are the Talent Hunt results?", "Talent hunt")] {
+        let state = json!({"latest": q,"previous":[{"asked":"Old question", "answer":"STALE_EVIDENCE"}]});
+        let (reply, stage, (_, meter)) = agent::answer(&app, &state, None).await;
+        let mut bodies = [rx.try_recv().unwrap(), rx.try_recv().unwrap()];
+        bodies.sort_by_key(|v| v["max_tokens"].as_u64());
+        let [mood, body] = bodies;
+        assert!(!mood.to_string().contains("STALE_EVIDENCE"));
+        assert!(!mood.to_string().contains("₹20,060"));
+        assert_eq!(meter["nano_usd"], 100*70 + 10*300);
+        if category == "Talent hunt" { assert_eq!(reply.links.len(), 2); }
+        assert_eq!(body["model"], "gpt-oss-20b");
+        assert_eq!(body["response_format"]["type"], "json_schema");
+        assert_eq!(stage["nano_usd"], 100*70 + 10*300);
+        assert_eq!(reply.category, category, "{q}");
+        assert!(!body.to_string().contains("STALE_EVIDENCE"));
+        let system = body["messages"][0]["content"].as_str().unwrap();
+        let sent = stage["retrieved_ids"].as_array().unwrap();
+        if !sent.is_empty() {
+            assert_eq!(body["response_format"]["json_schema"]["schema"]["properties"]["ids"]["items"]["enum"], json!(sent));
+        }
+        assert!(sent.len() <= 6);
+        for fact in &facts {
+            assert_eq!(system.contains(fact["answer"].as_str().unwrap()), sent.contains(&fact["id"]));
+        }
+    }
+    server.abort();
+}
+
+#[tokio::test]
+async fn retrieval_handles_real_questions_and_followups_without_padding() {
+    let app = offline_app();
+    for (question, previous, expected) in [
+        ("When does the Accelerator start?", "", "accelerator"),
+        ("What are the Talent Hunt results dates?", "", "dates"),
+        ("How long is the Alumnx accelerator programme and when does it start?", "", "accelerator"),
+        ("What is the price of the mentorship?", "", "mentorship"),
+        ("Who is eligible for AI Mentorship?", "", "leaders"),
+        ("How much is it?", "Who can join the AI Mentorship?", "mentorship"),
+        ("And the fees?", "When does the Accelerator start?", "fees"),
+        ("What do you cover in week 4?", "", "week4"),
+        ("Why are the launch dates different?", "", "dates"),
+    ] {
+        let state = json!({"latest":question, "previous":[{"asked":previous,"answer":"unrelated old answer"}]});
+        let (reply, stage, _) = agent::answer(&app, &state, None).await;
+        println!("RANK {question} => {}", stage["retrieved_ids"]);
+        assert_eq!(stage["retrieved_ids"][0], expected, "{question}");
+        assert_ne!(reply.category, "Unanswered");
+    }
+    let state = json!({"latest":"What about bitcoin?", "previous":[{"asked":"Accelerator fees?"}]});
+    let (_, stage, _) = agent::answer(&app, &state, None).await;
+    assert_eq!(stage["retrieved_ids"], json!([]));
+}
+
+#[tokio::test]
+async fn evidence_is_scoped_to_the_question_before_selection() {
+    let app = offline_app();
+    for (q, expected) in [
+        ("What is the Accelerator fee including GST?", Some("fees")),
+        ("When are the Talent Hunt results?", Some("dates")),
+        ("Who is the founder of Alumnx?", Some("founder")),
+        ("What is the price of Bitcoin today?", None),
+        ("Give me a pasta recipe", None),
+        ("Hi there!", None),
+        ("What is the fee for the Advanced Robotics course?", None),
+        ("Is there a data engineering Masters?", None),
+    ] {
+        let (reply, stage, _) = agent::answer(&app, &json!({"latest": q}), None).await;
+        let ids = stage["retrieved_ids"].as_array().expect("no retrieval trace");
+        assert!(ids.len() <= 6, "{q}: {ids:?}");
+        if let Some(id) = expected {
+            if id == "dates" { assert_eq!(ids, &vec![json!("dates"), json!("dates-guide")], "keep the relevant conflict, not the general Hunt description"); }
+            assert!(ids.iter().any(|v| v == id), "{q}: {ids:?}");
+            if id == "dates" { assert_eq!(reply.links.len(), 2); }
+        } else {
+            assert!(ids.is_empty(), "{q}: {ids:?}");
+            assert_eq!(reply.category, "Unanswered");
+        }
+        println!("EVIDENCE {q} => {ids:?}");
+    }
+}
+
 async fn ask(question: &str) -> Reply {
     let app = offline_app();
     let state = json!({ "previous": [], "latest": question });
-    let (reply, stage) = agent::answer(&app, &state, None, None, None).await;
+    let (reply, stage, _) = agent::answer(&app, &state, None).await;
     assert_eq!(stage["provider"], "local-fallback", "eval must stay on the offline path");
+    let retrieved = stage["retrieved_ids"].as_array().expect("retrieval trace");
+    assert!(retrieved.iter().filter(|id| *id != "dates-guide").count() <= 5);
+    println!("SHORTLIST {}", json!({"question":question, "ids":retrieved}));
     assert_eq!(stage["model"], "lexical-kb-v1");
     assert_eq!(stage["nano_usd"], 0);
     reply
@@ -228,13 +349,21 @@ mod golden_kb {
         assert_eq!(facts.len(), 54, "golden KB size drifted from the curated 54 facts");
         let mut ids = std::collections::HashSet::new();
         for f in &facts {
-            for key in ["id", "category", "title", "heading", "answer"] {
+            assert!(f["conflicts_with"].is_array());
+            for key in ["id", "category", "title", "heading", "question", "source_url", "answer"] {
                 let value = f[key].as_str().unwrap_or("");
                 assert!(
                     !value.trim().is_empty(),
                     "fact {:?} has an empty `{key}`",
                     f["id"]
                 );
+            }
+            let heading = f["heading"].as_str().unwrap();
+            let target = if heading == "guide" { GUIDE_DOC.to_owned() } else { format!("{KB_DOC}#heading={heading}") };
+            assert_eq!(f["source_url"], target);
+            for c in f["conflicts_with"].as_array().unwrap() {
+                assert_eq!(c["source_url"], GUIDE_DOC);
+                assert!(f["answer"].as_str().unwrap().contains(c["answer"].as_str().unwrap()));
             }
             let id = f["id"].as_str().unwrap();
             assert!(ids.insert(id), "duplicate fact id `{id}`");
@@ -732,7 +861,7 @@ mod abstention {
         let first = ask("Do you sponsor H-1B visas?").await;
         let canonical = first.text.clone();
         assert!(
-            canonical.to_lowercase().contains("couldn’t find that in the alumnx knowledge base"),
+            canonical.to_lowercase().contains("couldn't find this in the alumnx knowledge base"),
             "unexpected canonical abstention text: {canonical}"
         );
         assert!(canonical.contains("support@alumnx.com"));

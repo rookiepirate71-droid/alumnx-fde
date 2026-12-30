@@ -4,7 +4,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY web ./web
 COPY docs ./docs
-COPY knowledge.json schema.sql ./
+COPY knowledge.json models.json schema.sql ./
 RUN cargo build --release
 
 FROM debian:bookworm-slim

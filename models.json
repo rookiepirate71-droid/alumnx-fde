@@ -1,0 +1,12 @@
+{
+  "neon": {
+    "id": "gpt-oss-20b",
+    "input_nano_usd": 70,
+    "output_nano_usd": 300
+  },
+  "gemini": {
+    "id": "gemini-3.1-flash-lite",
+    "input_nano_usd": 250,
+    "output_nano_usd": 1500
+  }
+}
