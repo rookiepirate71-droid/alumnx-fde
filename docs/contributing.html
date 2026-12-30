@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contributing · Alumnx FDE Assistant</title><link rel="stylesheet" href"./guide.css"><style>
+.guide table{border-collapse:collapse;width:100%;margin:1em 0;font-size:15px}.guide th,.guide td{border:1px solid #d5deea;padding:8px 10px;text-align:left;vertical-align:top}.guide pre{background:#f5f8fc;border:1px solid #d5deea;border-radius:12px;padding:14px;overflow:auto;font-size:13.5px;line-height:1.45}.guide code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}.guide pre code{font-size:inherit}.guide img{max-width:100%;height:auto;border:1px solid #d5deea;border-radius:12px}.guide blockquote{margin:1em 0;padding:10px 18px;border-left:4px solid #9c3700;background:#f5f8fc;border-radius:0 12px 12px 0}.guide blockquote p{margin:.4em 0}.guide h2,.guide h3{scroll-margin-top:12px}.guide ul,.guide ol{padding-left:1.4em}.guide li{margin:.25em 0;max-width:78ch}.guide hr{border:0;border-top:1px solid #d5deea;margin:2em 0}
+</style></head><body>
+<header><a href"./index.html" class="brand">Alumnx <span>AI Labs</span></a><nav aria-label="Project"><a href"./setup.html">Setup</a><a href"./stack.html">Stack</a><a href"./architecture/agent-architecture.html">Architecture</a></nav></header>
+<main><section class="guide"><h1 id="contributing-to-alumnx-fde-assistant">Contributing to Alumnx FDE Assistant</h1>
+<p>Thanks for helping improve this project. It is an independent open-source project: contributions from anyone, anywhere are welcome.</p>
+<h2 id="ground-rules">Ground rules</h2>
+<ul>
+<li>Be respectful. Read <a href"https://github.com/rookiepirate71-droid/alumnx-fde/blob/main/CODE_OF_CONDUCT.md">CODE_OF_CONDUCT.md</a>.</li>
+<li>Never commit credentials, personal tokens, production database URLs, <code>.env</code> files, or private MCP links. Use <code>.env.example</code> placeholders and your own local <code>.env</code>.</li>
+<li>Security issues go through <a href"https://github.com/rookiepirate71-droid/alumnx-fde/blob/main/SECURITY.md">SECURITY.md</a>, not a public issue.</li>
+<li>Small, focused pull requests are easier to review than large rewrites.</li>
+</ul>
+<h2 id="development-setup">Development setup</h2>
+<p>Prerequisites:</p>
+<ul>
+<li>Rust <strong>1.85+</strong> (Edition 2024) and Cargo</li>
+<li>Poppler <code>pdftotext</code> on <code>PATH</code> for PDF résumé parsing (optional for most tests)</li>
+<li>Optional: Docker + Docker Compose for the zero-account local stack</li>
+<li>Optional: Node.js 20+ for syntax-checking browser scripts and regenerating the architecture diagram</li>
+</ul>
+<p>Fastest path (no cloud accounts, no API keys):</p>
+<pre><code class="language-bash">docker compose up --build
+# open http://127.0.0.1:4318
+</code></pre>
+<p>Native development against your own Postgres:</p>
+<pre><code class="language-bash">cp .env.example .env
+# fill in DATABASE_URL + DATABASE_URL_UNPOOLED (and DATABASE_SSL_MODE=disable for local Postgres)
+# generate a stable encryption key: openssl rand -base64 32
+cargo run -- --migrate
+cargo run
+</code></pre>
+<p>Keep <code>ALUMNX_INFERENCE=local</code> while developing. It uses the deterministic <code>lexical-kb-v1</code> retriever and makes <strong>no hosted model calls</strong>. To exercise the model lanes you need your own Neon AI Gateway credentials (<code>NEON_AI_GATEWAY_BASE_URL</code> + <code>NEON_AI_GATEWAY_TOKEN</code>) or your own Gemini API key (<code>GEMINI_API_KEY</code>) — never someone else's.</p>
+<h2 id="tests-and-checks">Tests and checks</h2>
+<pre><code class="language-bash">cargo test --locked --all-targets     # offline suite; ~73 tests, live portal probe is #[ignore]
+cargo check --locked
+node --check web/app.js
+node --check docs/architecture/render.mjs
+</code></pre>
+<p>CI runs the same checks on every pull request. A test that needs real credentials must stay <code>#[ignore]</code>d and opt-in.</p>
+<h2 id="architecture-diagram">Architecture diagram</h2>
+<p><code>docs/architecture/render.mjs</code> is the single source for the interactive explorer HTML, print HTML and SVG:</p>
+<pre><code class="language-bash">node docs/architecture/render.mjs
+</code></pre>
+<p>The PNG is a 3× capture of <code>docs/architecture/agent-architecture-print.html</code> at 1920×1500 (5760×4500). Do not hand-edit generated <code>agent-architecture.{html,css,js,svg,png}</code> files; edit <code>render.mjs</code> and regenerate. When you change code that the diagram describes (models, routes, providers), update both.</p>
+<h2 id="project-layout">Project layout</h2>
+<ul>
+<li><code>src/</code> — Rust/Axum server: <code>agent.rs</code> (retrieval-first selection, sentiment, metering), <code>retrieval.rs</code> (BM25), <code>main.rs</code> (routes, security middleware, startup), <code>mcp.rs</code>/<code>jobs.rs</code> (read-only Jobs/Exa/Context.dev), <code>crypto.rs</code>/<code>keys.rs</code> (encryption, BYOK vault), <code>rank.rs</code>, <code>resume.rs</code>, <code>ratelimit.rs</code>, <code>monitor.rs</code>, <code>auth.rs</code>.</li>
+<li><code>web/</code> — browser SPA (no build step).</li>
+<li><code>tests/</code> — <code>hardening_eval.rs</code> (grounding, abstention, prompt-injection, MCP allowlist, retrieval regression), <code>jobs_readonly.rs</code> (opt-in live probe).</li>
+<li><code>knowledge.json</code> — curated 54-question Q&amp;A corpus with source URLs, aliases and linked conflict evidence.</li>
+<li><code>models.json</code> — model IDs and per-token meter rates.</li>
+<li><code>docs/</code> — architecture explorer, evaluation report, design notes, static overview pages.</li>
+</ul>
+<h2 id="what-makes-a-good-change">What makes a good change</h2>
+<ul>
+<li>Keep the grounding contract: the model may only select IDs from the retrieved shortlist; Rust renders reviewed text and citations; a retrieval miss performs zero model calls and returns the support handoff.</li>
+<li>Keep security defaults: <code>post_job</code> is never allowlisted, outbound MCP hosts are pinned, <code>.env</code> stays ignored, no secrets in prompts or logs.</li>
+<li>Add or adjust tests for behavior changes — especially retrieval, citation validation, abstention, and injection handling.</li>
+<li>Update docs (<code>README.md</code>, <code>docs/architecture/</code>, evaluation notes) when behavior, configuration, or models change.</li>
+</ul>
+<h2 id="commit-and-pull-request-workflow">Commit and pull request workflow</h2>
+<ol>
+<li>Open an issue for anything non-trivial so design can be agreed first.</li>
+<li>Fork, branch from <code>main</code> (<code>feat/...</code>, <code>fix/...</code>, <code>docs/...</code>), keep commits focused, write imperative commit messages.</li>
+<li>Ensure <code>cargo test --locked --all-targets</code> passes locally.</li>
+<li>Open a pull request using the template; link the issue and describe what you verified.</li>
+</ol>
+<p>By contributing, you agree that your contributions are licensed under the project's <a href"https://github.com/rookiepirate71-droid/alumnx-fde/blob/main/LICENSE">MIT License</a>.</p></section></main>
+<footer><a href"./index.html">Overview</a><a href"./setup.html">Setup</a><a href"./stack.html">Stack</a><a href"./EVAL_REPORT.html">Evaluation</a><a href"./SUBMISSION_ANSWERS.html">Design notes</a><a href"./contributing.html">Contributing</a></footer></body></html>

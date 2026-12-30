@@ -1574,7 +1574,7 @@ fn opt_var(name: &str) -> Option<String> {
 async fn overview() -> axum::response::Html<String> {
     // The same static site offers a setup guide when no app server exists.
     axum::response::Html(include_str!("../docs/index.html")
-        .replace("../README.md#quick-start", "/")
+        .replace("./setup.html#quick-start", "/")
         .replace("Run the assistant", "Open the assistant"))
 }
 
